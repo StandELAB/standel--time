@@ -2,7 +2,11 @@
 import {useState} from 'react';
 type Channel='email'|'sms';
 type Candidate={userId:string;name:string;day:string;channels:Channel[];sent:Channel[]};
-type WeeklyCandidate={userId:string;name:string;weekStart:string;weekEnd:string;missingDays:string[];channels:Channel[];sent:Channel[]};
+type WeeklyDay={date:string;state:'work'|'absence'|'non_work'|'missing';hours:number;absenceKind?:string};
+type WeeklyCandidate={userId:string;name:string;weekStart:string;weekEnd:string;missingDays:string[];days:WeeklyDay[];channels:Channel[];sent:Channel[]};
+const weekdays=['Пн','Вт','Ср','Чт','Пт'];
+function hoursText(hours:number){return `${Number(hours.toFixed(2)).toLocaleString('ru-RU',{maximumFractionDigits:2})} ч`;}
+function absenceText(kind?:string){return kind==='vacation'?'Отпуск':kind==='sick'?'Бол.':'Отсутств.';}
 export default function ReminderCenter(){
  const [list,setList]=useState<Candidate[]>([]);
  const [weekly,setWeekly]=useState<WeeklyCandidate[]>([]);
@@ -36,7 +40,12 @@ export default function ReminderCenter(){
  const allSelected=list.length>0&&selected.length===list.length;
  const chosen=list.filter(c=>selected.includes(c.userId));
  const eligible=(c:Candidate,channel:Channel)=>c.channels.includes(channel)&&!c.sent.includes(channel);
- return <><section className="panel"><h2>Еженедельные автоматические напоминания</h2><p className="muted">Пятница, 19:00 по времени Стокгольма. Проверяются понедельник–пятница. Запись хотя бы с любым количеством часов или утверждённое отсутствие закрывает день. Выходные и часы по норме не учитываются. Данные в таблице — предварительный просмотр, отправки нет.</p><button type="button" disabled={weeklyBusy} onClick={()=>void loadWeekly()}>{weeklyBusy?'Проверка…':'Предпросмотр получателей'}</button><p role="status" className="muted">{weeklyMsg}</p>{weeklyLabel&&<><p><strong>Неделя:</strong> {weeklyLabel}</p><div className="table-scroll"><table><thead><tr><th>Сотрудник</th><th>Не заполнены дни</th><th>Доступные каналы</th><th>Уже отправлено</th></tr></thead><tbody>{weekly.map(w=><tr key={w.userId}><td>{w.name}</td><td>{w.missingDays.join(', ')}</td><td>{w.channels.join(', ')||'Контакты отсутствуют'}</td><td>{w.sent.join(', ')||'—'}</td></tr>)}</tbody></table></div>{weekly.length===0&&<p>За текущую неделю незаполненных рабочих дней не обнаружено.</p>}</>}</section><section className="panel"><h2>Напоминания · Email и SMS</h2>
+ return <><section className="panel"><h2>Еженедельные автоматические напоминания</h2><p className="muted">Пятница, 19:00 по времени Стокгольма. Проверяются понедельник–пятница. Запись часов, подтверждённое отсутствие или отдельная отметка «Не работал» закрывает день. Выходные и часы по норме не учитываются. Данные в таблице — предварительный просмотр, отправки нет.</p><button type="button" disabled={weeklyBusy} onClick={()=>void loadWeekly()}>{weeklyBusy?'Проверка…':'Предпросмотр получателей'}</button><p role="status" className="muted">{weeklyMsg}</p>{weeklyLabel&&<><p><strong>Неделя:</strong> {weeklyLabel}</p><div className="table-scroll"><table><thead><tr><th>Сотрудник</th><th>Рабочая неделя · Пн–Пт</th><th>Доступные каналы</th><th>Уже отправлено</th></tr></thead><tbody>{weekly.map(w=><tr key={w.userId}><td>{w.name}</td><td><div className="weekly-day-grid" role="group" aria-label={`Рабочие дни сотрудника ${w.name}`}>
+ {w.days.map((d,i)=><div key={d.date} title={`${d.date}: ${d.state==='work'?hoursText(d.hours):d.state==='absence'?absenceText(d.absenceKind):d.state==='non_work'?'Не работал':'Нет записи'}`} className={`weekly-day-cell ${d.state==='missing'?'weekly-day-missing':d.state==='non_work'?'weekly-day-not-working':'weekly-day-filled'}`}>
+ <span className="weekly-day-label">{weekdays[i]} · {d.date.slice(8)}</span>
+ <strong>{d.state==='work'?hoursText(d.hours):d.state==='absence'?absenceText(d.absenceKind):d.state==='non_work'?'Не работал':'—'}</strong>
+ </div>)}
+ </div></td><td>{w.channels.join(', ')||'Контакты отсутствуют'}</td><td>{w.sent.join(', ')||'—'}</td></tr>)}</tbody></table></div>{weekly.length===0&&<p>За текущую неделю незаполненных рабочих дней не обнаружено.</p>}</>}</section><section className="panel"><h2>Напоминания · Email и SMS</h2>
  <p className="muted">Все действующие электрики и бригадиры видны независимо от наличия графика или внесённых часов. Архивные сотрудники исключены. Напоминание просит проверить табель за предыдущий день и <strong>не утверждает, что часы пропущены</strong>. Автоматическая рассылка выключена.</p>
  <button type="button" disabled={busy} onClick={()=>void load()}>{busy?'Обработка…':'Показать сотрудников'}</button>
  <p className="muted" role="status">{msg}</p>

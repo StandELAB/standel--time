@@ -1,12 +1,14 @@
 import {adminClient} from '../supabase/admin';
 import type {Channel} from './core';
 
-type WorkEntry={user_id:string;work_date:string};
+type WorkEntry={user_id:string;work_date:string;hours:number};
 type Leave={user_id:string;start_date:string;end_date:string;status:string;kind:string};
+type NonWork={user_id:string;work_date:string};
 type Member={user_id:string;display_name:string};
 type Contact={user_id:string;phone:string|null;contact_email:string|null};
 type Delivery={user_id:string;channel:string;status:string};
-export type WeeklyCandidate={userId:string;name:string;weekStart:string;weekEnd:string;missingDays:string[];channels:Channel[];sent:Channel[]};
+export type WeeklyDay={date:string;state:'work'|'absence'|'non_work'|'missing';hours:number;absenceKind?:string};
+export type WeeklyCandidate={userId:string;name:string;weekStart:string;weekEnd:string;missingDays:string[];days:WeeklyDay[];channels:Channel[];sent:Channel[]};
 const isoPhone=/^\+[1-9]\d{7,14}$/;
 const emailValid=/^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -37,24 +39,37 @@ export async function weeklyCandidates(orgId:string,friday:string):Promise<Weekl
  const week=stockholmWeek(friday);
  if(friday!==week.end)throw Error('Weekly reminder day must be Friday');
  const db=adminClient();
- const [members,contacts,entries,leaves,deliveries]=await Promise.all([
+ const [members,contacts,entries,leaves,nonWorkDays,deliveries]=await Promise.all([
   allRows<Member>((from,to)=>db.from('org_members').select('user_id,display_name').eq('org_id',orgId).eq('status','active').in('role',['employee','foreman']).order('user_id').range(from,to),'org_members'),
   allRows<Contact>((from,to)=>db.from('employee_personal_details').select('user_id,phone,contact_email').eq('org_id',orgId).order('user_id').range(from,to),'employee_personal_details'),
-  allRows<WorkEntry>((from,to)=>db.from('time_entries').select('user_id,work_date').eq('org_id',orgId).gte('work_date',week.start).lte('work_date',week.end).is('deleted_at',null).order('id').range(from,to),'time_entries'),
+  allRows<WorkEntry>((from,to)=>db.from('time_entries').select('user_id,work_date,hours').eq('org_id',orgId).gte('work_date',week.start).lte('work_date',week.end).is('deleted_at',null).order('id').range(from,to),'time_entries'),
   allRows<Leave>((from,to)=>db.from('absences').select('user_id,start_date,end_date,status,kind').eq('org_id',orgId).lte('start_date',week.end).gte('end_date',week.start).in('status',['approved','reported']).order('id').range(from,to),'absences'),
+  allRows<NonWork>((from,to)=>db.from('employee_non_work_days').select('user_id,work_date').eq('org_id',orgId).gte('work_date',week.start).lte('work_date',week.end).order('user_id').range(from,to),'employee_non_work_days'),
   allRows<Delivery>((from,to)=>db.from('weekly_reminder_deliveries').select('user_id,channel,status').eq('org_id',orgId).eq('week_start',week.start).order('user_id').range(from,to),'weekly_reminder_deliveries')
  ]);
  const byContact=new Map(contacts.map(c=>[c.user_id,c]));
- const filled=new Set(entries.map(e=>`${e.user_id}:${e.work_date}`));
- for(const a of leaves){for(const d of week.days){if(a.start_date<=d&&a.end_date>=d)filled.add(`${a.user_id}:${d}`)}}
+ const dailyHours=new Map<string,number>();
+ for(const e of entries){const k=`${e.user_id}:${e.work_date}`;dailyHours.set(k,(dailyHours.get(k)||0)+Number(e.hours||0));}
+ const recorded=new Set(entries.map(e=>`${e.user_id}:${e.work_date}`));
+ const nonWorkByDay=new Set(nonWorkDays.map(x=>`${x.user_id}:${x.work_date}`));
+ const absenceByDay=new Map<string,string>();
+ for(const a of leaves){for(const d of week.days){if(a.start_date<=d&&a.end_date>=d)absenceByDay.set(`${a.user_id}:${d}`,a.kind)}}
  return members.map(m=>{
   const contact=byContact.get(m.user_id);
-  const missingDays=week.days.filter(d=>!filled.has(`${m.user_id}:${d}`));
+  const days:WeeklyDay[]=week.days.map(d=>{
+   const key=`${m.user_id}:${d}`;
+   if(recorded.has(key))return {date:d,state:'work',hours:dailyHours.get(key)||0};
+   if(nonWorkByDay.has(key))return {date:d,state:'non_work',hours:0};
+   const absenceKind=absenceByDay.get(key);
+   if(absenceKind)return {date:d,state:'absence',hours:0,absenceKind};
+   return {date:d,state:'missing',hours:0};
+  });
+  const missingDays=days.filter(d=>d.state==='missing').map(d=>d.date);
   const channels:Channel[]=[];
   if(contact?.contact_email&&emailValid.test(contact.contact_email.trim()))channels.push('email');
   if(contact?.phone&&isoPhone.test(contact.phone.trim()))channels.push('sms');
   const sent=deliveries.filter(x=>x.user_id===m.user_id&&x.status!=='failed').map(x=>x.channel as Channel);
-  return {userId:m.user_id,name:m.display_name,weekStart:week.start,weekEnd:week.end,missingDays,channels,sent};
+  return {userId:m.user_id,name:m.display_name,weekStart:week.start,weekEnd:week.end,missingDays,days,channels,sent};
  }).filter(x=>x.missingDays.length>0);
 }
 function formatDay(d:string){return new Intl.DateTimeFormat('sv-SE',{weekday:'long',day:'numeric',month:'short',timeZone:'UTC'}).format(new Date(d+'T12:00:00Z'))}

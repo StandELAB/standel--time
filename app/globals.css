@@ -139,3 +139,19 @@ header nav .header-signout{margin-left:auto;flex-shrink:0}
 .smart-quick-actions button{margin:0}
 @media(max-width:900px){.smart-dashboard-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.smart-dashboard-panels{grid-template-columns:1fr}}
 @media(max-width:440px){.smart-dashboard-grid{gap:8px}.smart-kpi{padding:12px;min-height:130px}.smart-statuses{gap:5px}.smart-statuses>div{padding:9px 6px}.smart-statuses strong{font-size:21px}.smart-section-title h3{font-size:15px}.smart-section-title button{font-size:12px;padding:9px 7px}}
+
+/* v0.41: visual weekly completion calendar for reminders */
+.weekly-day-grid{display:grid;grid-template-columns:repeat(5,minmax(58px,1fr));gap:5px;min-width:340px}
+.weekly-day-cell{display:flex;min-height:58px;align-items:center;justify-content:center;flex-direction:column;gap:5px;border:1px solid;border-radius:9px;padding:7px 4px;text-align:center;white-space:nowrap}
+.weekly-day-label{font-size:11px;font-weight:600;opacity:.83}
+.weekly-day-cell strong{font-size:13px}
+.weekly-day-filled{background:#dcfce7;border-color:#86cda0;color:#14532d}
+.weekly-day-missing{background:#fee2e2;border-color:#f6a0a0;color:#991b1b}
+@media(max-width:700px){.weekly-day-grid{min-width:305px;gap:4px}.weekly-day-cell{padding:6px 3px;min-height:54px}.weekly-day-cell strong{font-size:11px}.weekly-day-label{font-size:10px}}
+
+/* v0.42: Separate non-working-day status, not a sick/vacation absence. */
+.non-work-box{padding:12px 14px;margin:12px 0;border:1px solid #a0b8dc;background:#eaf3ff;border-radius:12px}
+.non-work-check{display:flex;align-items:center;gap:10px;font-weight:700}
+.non-work-check input{width:auto;min-width:18px;min-height:18px}
+.non-work-status{padding:10px;border-radius:8px;background:#e6f0ff;color:#163c6c}
+.weekly-day-not-working{background:#deebff!important;border-color:#8cb3ed!important;color:#173e73!important}
