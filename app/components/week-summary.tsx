@@ -1,5 +1,5 @@
+'use client';
 import {T} from '../../lib/i18n';
-"use client";
 import {exportXlsx} from '../../lib/export-xlsx';
 import {isoWeekNumber} from './sweden-calendar';
 
