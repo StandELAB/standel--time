@@ -1,3 +1,4 @@
+import {T} from '../../lib/i18n';
 "use client";
 import {exportXlsx} from '../../lib/export-xlsx';
 import {isoWeekNumber} from './sweden-calendar';
@@ -37,19 +38,19 @@ export default function WeekSummary({month,entries,projects}:{month:string;entri
     exportXlsx(`StandEL_objekt_${month}`,["Объект","Код","Дней с часами","Всего часов"],siteRows.map(s=>[s.name,s.code,s.days.size,Number(s.hours.toFixed(2))]));
   }
   return <section className="standel-week-summary" aria-label="Сводка по неделям и объектам">
-    <h3>Сводка по шведским неделям (vecka)</h3>
-    <p className="muted">Показаны только даты выбранного месяца. Если неделя пересекает границу месяца, часы соседнего месяца здесь не учитываются. Часы Övertid — по категории записи, без расчёта доплат.</p>
-    <div className="table-scroll"><table><thead><tr><th>Неделя</th><th>Дней с часами</th><th>Часов</th><th>Övertid</th></tr></thead><tbody>
+    <h3><T text={"Сводка по шведским неделям (vecka)"}/></h3>
+    <p className="muted"><T text={"Показаны только даты выбранного месяца. Если неделя пересекает границу месяца, часы соседнего месяца здесь не учитываются. Часы Övertid — по категории записи, без расчёта доплат."}/></p>
+    <div className="table-scroll"><table><thead><tr><th><T text={"Неделя"}/></th><th><T text={"Дней с часами"}/></th><th><T text={"Часов"}/></th><th>Övertid</th></tr></thead><tbody>
       {weekRows.map(w=><tr key={`${w.year}-${w.week}`}><td>v.{w.week} / {w.year}</td><td>{w.days.size}</td><td>{w.hours.toFixed(2)}</td><td>{w.overtime.toFixed(2)}</td></tr>)}
-      {weekRows.length===0&&<tr><td colSpan={4}>В этом месяце пока нет записанных часов.</td></tr>}
+      {weekRows.length===0&&<tr><td colSpan={4}><T text={"В этом месяце пока нет записанных часов."}/></td></tr>}
     </tbody></table></div>
-    <button type="button" className="secondary" onClick={downloadWeekly} disabled={!weekRows.length}>Скачать недели Excel (.xlsx)</button>
-    <h3 style={{marginTop:20}}>Часы по объектам</h3>
-    <div className="table-scroll"><table><thead><tr><th>Объект</th><th>Код</th><th>Дней</th><th>Часов</th></tr></thead><tbody>
+    <button type="button" className="secondary" onClick={downloadWeekly} disabled={!weekRows.length}><T text={"Скачать недели Excel (.xlsx)"}/></button>
+    <h3 style={{marginTop:20}}><T text={"Часы по объектам"}/></h3>
+    <div className="table-scroll"><table><thead><tr><th><T text={"Объект"}/></th><th><T text={"Код"}/></th><th><T text={"Дней"}/></th><th><T text={"Часов"}/></th></tr></thead><tbody>
       {siteRows.map(s=><tr key={`${s.name}-${s.code}`}><td>{s.name}</td><td>{s.code||'—'}</td><td>{s.days.size}</td><td>{s.hours.toFixed(2)}</td></tr>)}
-      {siteRows.length===0&&<tr><td colSpan={4}>Нет записей по объектам.</td></tr>}
+      {siteRows.length===0&&<tr><td colSpan={4}><T text={"Нет записей по объектам."}/></td></tr>}
     </tbody></table></div>
-    <button type="button" className="secondary" onClick={downloadSites} disabled={!siteRows.length}>Скачать объекты Excel (.xlsx)</button>
-    <p className="muted" style={{marginTop:12}}>Сводки рассчитываются по записям, загруженным в личный кабинет. При больших объёмах данных требуется сверка с базой.</p>
+    <button type="button" className="secondary" onClick={downloadSites} disabled={!siteRows.length}><T text={"Скачать объекты Excel (.xlsx)"}/></button>
+    <p className="muted" style={{marginTop:12}}><T text={"Сводки рассчитываются по записям, загруженным в личный кабинет. При больших объёмах данных требуется сверка с базой."}/></p>
   </section>;
 }

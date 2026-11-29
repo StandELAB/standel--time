@@ -1,4 +1,5 @@
 'use client';
+import {T} from '../../lib/i18n';
 import {useEffect,useState} from 'react';
 import {browserClient} from '../../lib/supabase/browser';
 export type AvatarRow={user_id:string,storage_path:string};
@@ -26,5 +27,5 @@ export function AvatarEditor({userId,name,initialPath}:{userId:string,name:strin
   const result=await db.from('profile_avatars').upsert({user_id:userId,storage_path:storagePath,updated_at:new Date().toISOString()},{onConflict:'user_id'});
   setBusy(false);if(result.error)setError(result.error.message);else{setPath(storagePath);setRefresh(v=>v+1);setError('Фото сохранено. На других страницах обнови браузер.')}
  }
- return <div className="avatar-editor"><Avatar userId={userId} name={name} path={path} refresh={refresh} size={50}/><div><label>Мой аватар (JPG/PNG/WebP, до 2 МБ)</label><input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={e=>void change(e.target.files?.[0])}/>{error&&<small role="status">{error}</small>}</div></div>
+ return <div className="avatar-editor"><Avatar userId={userId} name={name} path={path} refresh={refresh} size={50}/><div><label><T text={"Мой аватар (JPG/PNG/WebP, до 2 МБ)"}/></label><input type="file" accept="image/png,image/jpeg,image/webp" disabled={busy} onChange={e=>void change(e.target.files?.[0])}/>{error&&<small role="status"><T text={error}/></small>}</div></div>
 }

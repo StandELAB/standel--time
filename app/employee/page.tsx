@@ -1,3 +1,4 @@
+import {T} from '../../lib/i18n';
 import {requireMember} from '../../lib/access';
 import EmployeePanel from './panel';
 export const dynamic='force-dynamic';
@@ -21,6 +22,6 @@ export default async function Employee(){
  member.role==='foreman'?db.from('profile_avatars').select('user_id,storage_path'):Promise.resolve({data:[]}),
  member.role==='foreman'?db.from('employee_feature_access').select('user_id,feature,enabled').eq('org_id',member.org_id):Promise.resolve({data:[]})
  ]);
- if(projectsError) return <main><h1>Ошибка загрузки объектов</h1><p>{projectsError?.message}</p></main>;
+ if(projectsError) return <main><h1><T text={"Ошибка загрузки объектов"}/></h1><p>{projectsError?.message}</p></main>;
  return <EmployeePanel userId={user.id} orgId={member.org_id} displayName={member.display_name} role={member.role} avatarPath={avatar?.storage_path||null} features={features||[]} team={team||[]} teamAvatars={teamAvatars||[]} teamFeatures={teamFeatures||[]} projects={projects||[]} initialEntries={entries||[]} initialAbsences={absences||[]} initialNonWorkDays={(nonWorkDays||[]).map(x=>x.work_date)} shifts={shifts||[]} initialOrders={orders||[]} operations={{materials:materials||[],diaries:diaries||[],photos:photos||[],atas:atas||[]}} initialPayroll={payroll||[]}/>;
 }

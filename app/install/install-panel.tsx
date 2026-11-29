@@ -1,4 +1,5 @@
 'use client';
+import {T} from '../../lib/i18n';
 import {useEffect,useState} from 'react';
 interface InstallPromptEvent extends Event { prompt: () => Promise<void>; userChoice: Promise<{outcome: 'accepted'|'dismissed'}>; }
 export default function InstallPanel(){
@@ -19,10 +20,10 @@ export default function InstallPanel(){
  },[]);
  async function install(){if(!prompt)return;await prompt.prompt();const choice=await prompt.userChoice;if(choice.outcome==='accepted')setPrompt(null)}
  return <div className="pwa-install-panel">
-  {installed?<p className="ok"><strong>Приложение уже запущено с главного экрана.</strong></p>:prompt?<button type="button" onClick={()=>void install()}>Установить StandEL Time</button>:null}
+  {installed?<p className="ok"><strong><T text={"Приложение уже запущено с главного экрана."}/></strong></p>:prompt?<button type="button" onClick={()=>void install()}><T text={"Установить StandEL Time"}/></button>:null}
   <h2>iPhone / iPad</h2>
-  <ol><li>Открой <strong>time.standel.se</strong> в Safari.</li><li>Нажми <strong>Поделиться</strong> (квадрат со стрелкой вверх).</li><li>Выбери <strong>На экран «Домой»</strong> / <strong>Lägg till på hemskärmen</strong>.</li><li>Подтверди <strong>Добавить</strong>.</li></ol>
-  <h2>Android</h2><ol><li>Открой <strong>time.standel.se</strong> в Chrome.</li><li>Нажми меню <strong>⋮</strong>.</li><li>Выбери <strong>Установить приложение</strong> или <strong>Добавить на главный экран</strong>.</li></ol>
-  {ios?<p className="muted">На iPhone кнопка установки на сайте обычно не появляется: воспользуйся меню «Поделиться» в Safari.</p>:null}
+  <ol><li><T text={"Открой"}/> <strong>time.standel.se</strong> <T text={"в Safari."}/></li><li><T text={"Нажми"}/> <strong><T text={"Поделиться"}/></strong> <T text={"(квадрат со стрелкой вверх)."}/></li><li><T text={"Выбери"}/> <strong><T text={"На экран «Домой»"}/></strong> / <strong>Lägg till på hemskärmen</strong>.</li><li><T text={"Подтверди"}/> <strong><T text={"Добавить"}/></strong>.</li></ol>
+  <h2>Android</h2><ol><li><T text={"Открой"}/> <strong>time.standel.se</strong> <T text={"в Chrome."}/></li><li><T text={"Нажми меню"}/> <strong>⋮</strong>.</li><li><T text={"Выбери"}/> <strong><T text={"Установить приложение"}/></strong> <T text={"или"}/> <strong><T text={"Добавить на главный экран"}/></strong>.</li></ol>
+  {ios?<p className="muted"><T text={"На iPhone кнопка установки на сайте обычно не появляется: воспользуйся меню «Поделиться» в Safari."}/></p>:null}
  </div>
 }

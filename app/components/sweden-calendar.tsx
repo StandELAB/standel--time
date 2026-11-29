@@ -1,3 +1,5 @@
+'use client';
+import {useLanguage} from '../../lib/i18n';
 import type {ReactNode} from 'react';
 
 /** ISO 8601: Monday first; week 1 contains the first Thursday of the year. */
@@ -32,9 +34,11 @@ function calendarWeeks(month: string) {
 
 /** Swedish calendar with Vecka column and ISO week numbers. */
 export default function SwedishCalendar({month, renderDay}: {month: string; renderDay: (date: string, day: number) => ReactNode}) {
-  return <div className="calendargrid swedish-calendar" aria-label={`Календарь ${month}, недели ISO 8601`}>
-    <div className="calendar-week-heading" title="Номер недели по ISO 8601">v.</div>
-    {['Mån','Tis','Ons','Tor','Fre','Lör','Sön'].map(day => <div className="calendar-week-heading" key={day}>{day}</div>)}
+  const {language,t}=useLanguage();
+  const weekdayLabels={ru:['Пн','Вт','Ср','Чт','Пт','Сб','Вс'],en:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],sv:['Mån','Tis','Ons','Tor','Fre','Lör','Sön']}[language];
+  return <div className="calendargrid swedish-calendar" aria-label={`${t('Календарь')} ${month}, ISO 8601`}>
+    <div className="calendar-week-heading" title={t("Номер недели по ISO 8601")}>v.</div>
+    {weekdayLabels.map(day => <div className="calendar-week-heading" key={day}>{day}</div>)}
     {calendarWeeks(month).map(week => <div className="calendar-week-row" key={`${month}-${week.days[0].date}`}>
       <div className="calendar-week-number" title={`Vecka ${week.weekNumber}`}>v.{week.weekNumber}</div>
       {week.days.map(day => day.inMonth

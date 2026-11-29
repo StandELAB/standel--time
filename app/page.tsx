@@ -1,3 +1,4 @@
+import {T} from '../lib/i18n';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {serverClient} from '../lib/supabase/server';
@@ -10,5 +11,5 @@ export default async function Home(){
   if(!error&&member)redirect(member.role==='admin'?'/admin':'/employee');
   if(!error)redirect('/join');
  }
- return <section className="panel"><h1>StandEL Time</h1><p>Учёт рабочих часов, смен и объектов StandEL AB.</p><div className="navbuttons"><Link href="/login">Войти</Link><Link href="/join">Активировать приглашение</Link></div><p className="muted">Регистрация без приглашения закрыта. Административная панель не доступна через меню сотрудников.</p></section>;
+ return <section className="panel"><h1>StandEL Time</h1><p><T text={"Учёт рабочих часов, смен и объектов StandEL AB."}/></p><div className="navbuttons"><Link href="/login"><T text={"Войти"}/></Link><Link href="/join"><T text={"Активировать приглашение"}/></Link></div><p className="muted"><T text={"Регистрация без приглашения закрыта. Административная панель не доступна через меню сотрудников."}/></p></section>;
 }

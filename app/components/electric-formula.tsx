@@ -1,4 +1,5 @@
 'use client';
+import {T} from '../../lib/i18n';
 import {useEffect,useState} from 'react';
 
 type Formula={title:string,formula:string,explanation:string,variables:string[],example:string,note?:string};
@@ -18,8 +19,8 @@ export default function ElectricFormula(){
  const formula=formulas[index];
  const next=()=>setIndex(i=>(i+1+Math.floor(Math.random()*(formulas.length-1)))%formulas.length);
  return <section className="electric-formula" aria-label="Электрическая формула">
-  <div className="electric-formula-head"><div className="electric-formula-title"><span aria-hidden="true">💡</span><h2>Формула дня для электрика</h2></div><button className="electric-formula-refresh" type="button" onClick={next} aria-label="Показать другую формулу" title="Другая формула">↻ <span>Другая</span></button></div>
-  <div className="electric-formula-body"><div className="electric-formula-main"><div className="electric-formula-equation" aria-label={formula.title}>{formula.formula}</div><strong>{formula.title}</strong><p>{formula.explanation}</p><ul>{formula.variables.map(v=><li key={v}>{v}</li>)}</ul></div><div className="electric-formula-example"><span className="electric-formula-marker">Пример расчёта</span><p>{formula.example}</p>{formula.note&&<small>{formula.note}</small>}</div></div>
-  <div className="electric-formula-foot"><span>{index+1} / {formulas.length}</span><span>Новая формула при открытии кабинета</span></div>
+  <div className="electric-formula-head"><div className="electric-formula-title"><span aria-hidden="true">💡</span><h2><T text={"Формула дня для электрика"}/></h2></div><button className="electric-formula-refresh" type="button" onClick={next} aria-label="Показать другую формулу" title="Другая формула">↻ <span><T text={"Другая"}/></span></button></div>
+  <div className="electric-formula-body"><div className="electric-formula-main"><div className="electric-formula-equation" aria-label={formula.title}>{formula.formula}</div><strong>{formula.title}</strong><p>{formula.explanation}</p><ul>{formula.variables.map(v=><li key={v}>{v}</li>)}</ul></div><div className="electric-formula-example"><span className="electric-formula-marker"><T text={"Пример расчёта"}/></span><p>{formula.example}</p>{formula.note&&<small>{formula.note}</small>}</div></div>
+  <div className="electric-formula-foot"><span>{index+1} / {formulas.length}</span><span><T text={"Новая формула при открытии кабинета"}/></span></div>
  </section>
 }
