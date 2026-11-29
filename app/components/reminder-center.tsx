@@ -2,8 +2,13 @@
 import {useState} from 'react';
 type Channel='email'|'sms';
 type Candidate={userId:string;name:string;day:string;channels:Channel[];sent:Channel[]};
+type WeeklyCandidate={userId:string;name:string;weekStart:string;weekEnd:string;missingDays:string[];channels:Channel[];sent:Channel[]};
 export default function ReminderCenter(){
  const [list,setList]=useState<Candidate[]>([]);
+ const [weekly,setWeekly]=useState<WeeklyCandidate[]>([]);
+ const [weeklyLabel,setWeeklyLabel]=useState('');
+ const [weeklyMsg,setWeeklyMsg]=useState('Нажмите «Предпросмотр», чтобы увидеть, кто получит автоматическое напоминание в пятницу.');
+ const [weeklyBusy,setWeeklyBusy]=useState(false);
  const [selected,setSelected]=useState<string[]>([]);
  const [loaded,setLoaded]=useState(false);
  const [busy,setBusy]=useState(false);
@@ -27,10 +32,11 @@ export default function ReminderCenter(){
   }catch(e){setMsg(e instanceof Error?e.message:'Ошибка отправки');}
   finally{setBusy(false)}
  }
+ async function loadWeekly(){setWeeklyBusy(true);setWeeklyMsg('Проверяем дни…');try{const r=await fetch('/api/admin/reminders/weekly',{cache:'no-store'});const j=await r.json();if(!r.ok)throw Error(j.error||'Ошибка');setWeekly(j.candidates||[]);setWeeklyLabel(`${j.weekStart} — ${j.weekEnd}`);setWeeklyMsg(`Найдено сотрудников с пропущенными днями: ${(j.candidates||[]).length}. Предпросмотр не отправляет сообщения.`);}catch(e){setWeekly([]);setWeeklyMsg(e instanceof Error?e.message:'Ошибка');}finally{setWeeklyBusy(false)}}
  const allSelected=list.length>0&&selected.length===list.length;
  const chosen=list.filter(c=>selected.includes(c.userId));
  const eligible=(c:Candidate,channel:Channel)=>c.channels.includes(channel)&&!c.sent.includes(channel);
- return <section className="panel"><h2>Напоминания · Email и SMS</h2>
+ return <><section className="panel"><h2>Еженедельные автоматические напоминания</h2><p className="muted">Пятница, 19:00 по времени Стокгольма. Проверяются понедельник–пятница. Запись хотя бы с любым количеством часов или утверждённое отсутствие закрывает день. Выходные и часы по норме не учитываются. Данные в таблице — предварительный просмотр, отправки нет.</p><button type="button" disabled={weeklyBusy} onClick={()=>void loadWeekly()}>{weeklyBusy?'Проверка…':'Предпросмотр получателей'}</button><p role="status" className="muted">{weeklyMsg}</p>{weeklyLabel&&<><p><strong>Неделя:</strong> {weeklyLabel}</p><div className="table-scroll"><table><thead><tr><th>Сотрудник</th><th>Не заполнены дни</th><th>Доступные каналы</th><th>Уже отправлено</th></tr></thead><tbody>{weekly.map(w=><tr key={w.userId}><td>{w.name}</td><td>{w.missingDays.join(', ')}</td><td>{w.channels.join(', ')||'Контакты отсутствуют'}</td><td>{w.sent.join(', ')||'—'}</td></tr>)}</tbody></table></div>{weekly.length===0&&<p>За текущую неделю незаполненных рабочих дней не обнаружено.</p>}</>}</section><section className="panel"><h2>Напоминания · Email и SMS</h2>
  <p className="muted">Все действующие электрики и бригадиры видны независимо от наличия графика или внесённых часов. Архивные сотрудники исключены. Напоминание просит проверить табель за предыдущий день и <strong>не утверждает, что часы пропущены</strong>. Автоматическая рассылка выключена.</p>
  <button type="button" disabled={busy} onClick={()=>void load()}>{busy?'Обработка…':'Показать сотрудников'}</button>
  <p className="muted" role="status">{msg}</p>
@@ -39,5 +45,5 @@ export default function ReminderCenter(){
  {chosen.length>0&&<div className="navbuttons"><button type="button" className="secondary" disabled={busy} onClick={()=>void send(chosen.map(c=>c.userId),['email'])}>Выбранным: Email ({chosen.length})</button><button type="button" className="secondary" disabled={busy} onClick={()=>void send(chosen.map(c=>c.userId),['sms'])}>Выбранным: SMS ({chosen.length})</button><button type="button" disabled={busy} onClick={()=>void send(chosen.map(c=>c.userId),['email','sms'])}>Выбранным: Email + SMS ({chosen.length})</button></div>}
  </>}
  <p className="muted">Нужны email и/или телефон в «Личных данных» (SMS: +46…). Для автоматической рассылки требуется отдельное подтверждение нового списка получателей и настройка расписания.</p>
- </section>;
+ </section></>;
 }
