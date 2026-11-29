@@ -7,7 +7,7 @@ export const maxDuration=60;
 export async function POST(req:Request){
  const secret=process.env.REMINDER_CRON_SECRET,got=req.headers.get('authorization')?.replace(/^Bearer /,'');
  if(!secret||!got||Buffer.byteLength(secret)!==Buffer.byteLength(got)||!timingSafeEqual(Buffer.from(secret),Buffer.from(got)))return NextResponse.json({error:'Unauthorized'},{status:401});
- if(process.env.REMINDERS_ENABLED!=='true')return NextResponse.json({enabled:false});
+ if(process.env.REMINDERS_ENABLED!=='true'||process.env.REMINDERS_ALL_ACTIVE_CONFIRMED!=='true')return NextResponse.json({enabled:false,reason:'Bulk audience not enabled'});
  const orgId=process.env.REMINDER_ORG_ID;
  if(!orgId||!/^[0-9a-f-]{36}$/.test(orgId))return NextResponse.json({error:'REMINDER_ORG_ID not configured'},{status:503});
  const db=adminClient();const {data:orgs,error}=await db.from('organizations').select('id').eq('id',orgId).limit(1);if(error||!orgs?.length)return NextResponse.json({error:'Organization not available'},{status:500});

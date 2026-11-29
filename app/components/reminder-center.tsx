@@ -2,13 +2,42 @@
 import {useState} from 'react';
 type Channel='email'|'sms';
 type Candidate={userId:string;name:string;day:string;channels:Channel[];sent:Channel[]};
-function localPreviousDay(){const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Europe/Stockholm',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());const d=new Date(day+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-1);return d.toISOString().slice(0,10);}
 export default function ReminderCenter(){
- const [day,setDay]=useState(localPreviousDay);
  const [list,setList]=useState<Candidate[]>([]);
+ const [selected,setSelected]=useState<string[]>([]);
+ const [loaded,setLoaded]=useState(false);
  const [busy,setBusy]=useState(false);
- const [msg,setMsg]=useState('Сначала загрузите сотрудников с запланированной сменой без зарегистрированных часов.');
- async function load(){setBusy(true);setMsg('Загрузка…');try{const r=await fetch('/api/admin/reminders?day='+encodeURIComponent(day),{cache:'no-store'});const json=await r.json();if(!r.ok)throw Error(json.error||'Ошибка');setList(json.candidates||[]);setMsg('Список сформирован по графику и зарегистрированным отсутствиям. Отправка выполняется только по нажатию.');}catch(e){setList([]);setMsg(e instanceof Error?e.message:'Ошибка')}finally{setBusy(false)}}
- async function send(userId:string,channel:Channel){if(!confirm('Отправить '+(channel==='email'?'email':'SMS')+' с напоминанием о табеле?'))return;setBusy(true);try{const r=await fetch('/api/admin/reminders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({day,userId,channel})});const json=await r.json();if(!r.ok||!json.ok)throw Error(json.reason||json.error||'Отправка не выполнена');setMsg('Запрос отправки принят провайдером. Это не гарантия доставки адресату.');await load();}catch(e){setMsg(e instanceof Error?e.message:'Ошибка отправки')}finally{setBusy(false)}}
- return <section className="panel"><h2>Напоминания · Email и SMS</h2><p className="muted">Только по завершённым запланированным сменам без часов; подтверждённые отсутствия исключаются. Каждый канал и дата имеют защиту от повторной попытки. Для отправки нужны контактные данные сотрудника в «Личных данных».</p><div className="cols"><div><label htmlFor="reminder-day">Дата смены</label><input id="reminder-day" type="date" value={day} max={localPreviousDay()} onChange={e=>{setDay(e.target.value);setList([])}}/></div><div><label>Поиск</label><button type="button" disabled={busy} onClick={()=>void load()}>Показать напоминания</button></div></div><p role="status" className="muted">{msg}</p>{list.length>0&&<div className="table-scroll"><table><thead><tr><th>Сотрудник</th><th>Дата</th><th>Email</th><th>SMS</th></tr></thead><tbody>{list.map(c=><tr key={c.userId}><td>{c.name}</td><td>{c.day}</td>{(['email','sms'] as const).map(channel=><td key={channel}>{c.sent.includes(channel)?'Уже запрошено':<button type="button" className="secondary" disabled={busy||!c.channels.includes(channel)} onClick={()=>void send(c.userId,channel)}>{c.channels.includes(channel)?'Отправить':'Нет контакта'}</button>}</td>)}</tr>)}</tbody></table></div>}{list.length===0&&<p className="muted">Подходящих смен нет или поиск ещё не выполнялся.</p>}<p className="muted">Автоматическая рассылка выключена до отдельной настройки расписания и переменной REMINDERS_ENABLED.</p></section>;
+ const [msg,setMsg]=useState('Загрузите список действующих сотрудников. Запланированные смены не требуются.');
+ async function load(){
+  setBusy(true);setMsg('Загрузка…');
+  try{const r=await fetch('/api/admin/reminders',{cache:'no-store'});const j=await r.json();if(!r.ok)throw Error(j.error||'Ошибка');setList(j.candidates||[]);setLoaded(true);setSelected([]);setMsg(`Действующие сотрудники: ${(j.candidates||[]).length}. Отправка только по нажатию администратора.`);}
+  catch(e){setList([]);setLoaded(false);setMsg(e instanceof Error?e.message:'Ошибка загрузки');}
+  finally{setBusy(false)}
+ }
+ async function send(ids:string[],channels:Channel[]){
+  if(!ids.length)return;
+  const title=channels.length===2?'Email и SMS':channels[0]==='email'?'Email':'SMS';
+  const n=ids.length;
+  if(!window.confirm(`Отправить ${title} ${n} ${n===1?'сотруднику':'сотрудникам'}? Сообщения могут тарифицироваться. Повторная отправка в тот же день ограничена.`))return;
+  setBusy(true);setMsg('Отправка…');
+  try{
+   const r=await fetch('/api/admin/reminders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({userIds:ids,channels,bulkConfirmed:ids.length>1})});
+   const j=await r.json();if(!r.ok)throw Error(j.error||'Ошибка отправки');
+   await load();setMsg(`Провайдеры приняли: ${j.accepted}; ошибки: ${j.failed}; пропущено (нет контакта или уже отправлено): ${j.skipped}. Принято провайдером — не значит доставлено.`);
+  }catch(e){setMsg(e instanceof Error?e.message:'Ошибка отправки');}
+  finally{setBusy(false)}
+ }
+ const allSelected=list.length>0&&selected.length===list.length;
+ const chosen=list.filter(c=>selected.includes(c.userId));
+ const eligible=(c:Candidate,channel:Channel)=>c.channels.includes(channel)&&!c.sent.includes(channel);
+ return <section className="panel"><h2>Напоминания · Email и SMS</h2>
+ <p className="muted">Все действующие электрики и бригадиры видны независимо от наличия графика или внесённых часов. Архивные сотрудники исключены. Напоминание просит проверить табель за предыдущий день и <strong>не утверждает, что часы пропущены</strong>. Автоматическая рассылка выключена.</p>
+ <button type="button" disabled={busy} onClick={()=>void load()}>{busy?'Обработка…':'Показать сотрудников'}</button>
+ <p className="muted" role="status">{msg}</p>
+ {loaded&&<><div className="table-scroll"><table><thead><tr><th><input type="checkbox" aria-label="Выбрать всех сотрудников" checked={allSelected} onChange={e=>setSelected(e.target.checked?list.map(c=>c.userId):[])}/></th><th>Сотрудник</th><th>Email</th><th>SMS</th><th>Оба канала</th></tr></thead><tbody>{list.map(c=><tr key={c.userId}><td><input type="checkbox" aria-label={'Выбрать '+c.name} checked={selected.includes(c.userId)} onChange={e=>setSelected(curr=>e.target.checked?[...curr,c.userId]:curr.filter(id=>id!==c.userId))}/></td><td>{c.name}</td>{(['email','sms'] as const).map(channel=><td key={channel}>{c.sent.includes(channel)?'Уже запрошено':<button type="button" className="secondary" disabled={busy||!eligible(c,channel)} onClick={()=>void send([c.userId],[channel])}>{c.channels.includes(channel)?'Отправить':'Нет контакта'}</button>}</td>)}<td><button type="button" className="secondary" disabled={busy||!eligible(c,'email')&&!eligible(c,'sms')} onClick={()=>void send([c.userId],['email','sms'])}>Email + SMS</button></td></tr>)}</tbody></table></div>
+ {list.length===0&&<p className="muted">В организации нет действующих электриков или бригадиров.</p>}
+ {chosen.length>0&&<div className="navbuttons"><button type="button" className="secondary" disabled={busy} onClick={()=>void send(chosen.map(c=>c.userId),['email'])}>Выбранным: Email ({chosen.length})</button><button type="button" className="secondary" disabled={busy} onClick={()=>void send(chosen.map(c=>c.userId),['sms'])}>Выбранным: SMS ({chosen.length})</button><button type="button" disabled={busy} onClick={()=>void send(chosen.map(c=>c.userId),['email','sms'])}>Выбранным: Email + SMS ({chosen.length})</button></div>}
+ </>}
+ <p className="muted">Нужны email и/или телефон в «Личных данных» (SMS: +46…). Для автоматической рассылки требуется отдельное подтверждение нового списка получателей и настройка расписания.</p>
+ </section>;
 }
