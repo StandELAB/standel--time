@@ -8,6 +8,7 @@ import PersonalData from '../components/personal-data';
 import {exportXlsx} from '../../lib/export-xlsx';
 import SwedishCalendar, {isoWeekNumber} from '../components/sweden-calendar';
 import AdminSmartDashboard from '../components/admin-smart-dashboard';
+import {useLanguage} from '../../lib/i18n';
 type User={user_id:string,display_name:string,role:string,status:string,supervisor_id:string|null};
 type Project={id:string,name:string,project_code:string|null,client_name:string|null,site_address:string|null,site_city:string|null,color:string,archived_at:string|null};
 type Entry={id:string,user_id:string,project_id:string,work_date:string,start_minute:number,end_minute:number,break_minutes:number,hours:number,category:string,description:string,work_order_id:string|null,deleted_at:string|null};
@@ -28,6 +29,7 @@ const isoMonday=(day:string)=>{const date=new Date(day+'T12:00:00Z');date.setUTC
 const isoSunday=(monday:string)=>{const date=new Date(monday+'T12:00:00Z');date.setUTCDate(date.getUTCDate()+6);return date.toISOString().slice(0,10)};
 const isoWeekYear=(day:string)=>{const date=new Date(isoMonday(day)+'T12:00:00Z');date.setUTCDate(date.getUTCDate()+3);return date.getUTCFullYear()};
 export default function AdminClient({orgId,adminUserId,operations,initial}:Props){
+ const {t}=useLanguage();
  const [tab,setTab]=useState<'overview'|'attention'|'hours'|'calendar'|'workers'|'projects'|'planning'|'absences'|'documents'|'invite'|'orders'|'operations'|'audit'|'personal'>('overview');
  const [payroll,setPayroll]=useState(initial.payroll);const [orders,setOrders]=useState(initial.orders);const [orderAssignees,setOrderAssignees]=useState(initial.orderAssignees);const [orderProject,setOrderProject]=useState('');const [orderNo,setOrderNo]=useState('');const [orderTitle,setOrderTitle]=useState('');const [orderDescription,setOrderDescription]=useState('');const [orderDue,setOrderDue]=useState('');const [orderPriority,setOrderPriority]=useState('normal');const [orderWorkers,setOrderWorkers]=useState<string[]>([]);const [orderFilter,setOrderFilter]=useState('all');const [staff,setStaff]=useState(initial.staff);const [featureAccess,setFeatureAccess]=useState(initial.features);const [sites,setSites]=useState(initial.sites);const [entries,setEntries]=useState(initial.entries);const [absences,setAbsences]=useState(initial.absences);const [shifts,setShifts]=useState(initial.shifts);const [certs,setCerts]=useState(initial.certs);const [assignments,setAssignments]=useState(initial.assignments);
  const [msg,setMsg]=useState('');const [employeeName,setEmployeeName]=useState('');const [recipient,setRecipient]=useState('');const [channel,setChannel]=useState('email');const [invRole,setInvRole]=useState('employee');
@@ -227,21 +229,21 @@ export default function AdminClient({orgId,adminUserId,operations,initial}:Props
 
  return <><h1>StandEL Time</h1>
  <div className="admin-section-menu">
-  <select aria-label="Выберите раздел" value={tab} onChange={e=>{setTab(e.target.value as typeof tab);setMsg('')}}>
-   <option value="overview">Главная</option>
-   <option value="workers">Сотрудники</option>
-   <option value="projects">Объекты</option>
-   <option value="hours">Часы работников</option>
-   <option value="attention">Контроль табелей</option>
-   <option value="personal">Личные данные</option>
-   <option value="calendar">Календарь</option>
-   <option value="planning">Графики</option>
-   <option value="absences">Отсутствия</option>
+  <select aria-label={t('Выберите раздел')} value={tab} onChange={e=>{setTab(e.target.value as typeof tab);setMsg('')}}>
+   <option value="overview">{t('Главная')}</option>
+   <option value="workers">{t('Сотрудники')}</option>
+   <option value="projects">{t('Объекты')}</option>
+   <option value="hours">{t('Часы работников')}</option>
+   <option value="attention">{t('Контроль табелей')}</option>
+   <option value="personal">{t('Личные данные')}</option>
+   <option value="calendar">{t('Календарь')}</option>
+   <option value="planning">{t('Графики')}</option>
+   <option value="absences">{t('Отсутствия')}</option>
    <option value="documents">ID06 / сертификаты</option>
    <option value="orders">Arbetsorder</option>
    <option value="operations">Material / Dagbok / ÄTA</option>
-   <option value="invite">Приглашения</option>
-   <option value="audit">История изменений</option>
+   <option value="invite">{t('Приглашения')}</option>
+   <option value="audit">{t('История изменений')}</option>
   </select>
  </div>
  <div className="navbuttons"><button className="secondary" onClick={()=>exportActive('xlsx')}>Скачать Excel (.xlsx) · текущая вкладка</button><button className="secondary" onClick={()=>exportActive('pdf')}>PDF / Печать · текущая вкладка</button></div>{msg&&<div className="panel" role="status">{msg}</div>}

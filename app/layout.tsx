@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import Header from './components/header';
+import {LanguageProvider} from '../lib/i18n';
 import PwaRegister from './components/pwa-register';
 
 export const metadata: Metadata = {
@@ -15,5 +16,5 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { width: 'device-width', initialScale: 1, themeColor: '#12283f' };
 
 export default function Layout({children}:{children:React.ReactNode}) {
-  return <html lang="ru"><body><PwaRegister/><Header/><main>{children}</main></body></html>;
+  return <html lang="ru"><body><LanguageProvider><PwaRegister/><Header/><main>{children}</main></LanguageProvider></body></html>;
 }

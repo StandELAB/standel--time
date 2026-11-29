@@ -161,3 +161,16 @@ header nav .header-signout{margin-left:auto;flex-shrink:0}
 .swedish-calendar .calday.nonworking{background:#dbeafe;color:#1d4ed8}
 .swedish-calendar .calday.unfilled{background:#fee2e2;color:#991b1b}
 .swedish-calendar .calday.selected{outline:2px solid #1d4ed8;outline-offset:-2px}
+
+/* v0.49: Compact, accessible flag-based personal language picker */
+.language-picker{position:relative;display:inline-flex;align-items:center;flex-shrink:0}
+.language-picker>summary{list-style:none;display:flex;align-items:center;gap:.25rem;cursor:pointer;border:1px solid #cbd5e1;border-radius:.6rem;padding:.35rem .5rem;min-height:38px;user-select:none}
+.language-picker>summary::-webkit-details-marker{display:none}
+.language-picker>summary span:first-child{font-size:1.35rem;line-height:1}
+.language-picker .language-caret{font-size:.7rem;color:#64748b}
+.language-picker>summary:focus-visible,.language-options button:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+.language-options{position:absolute;right:0;top:calc(100% + 5px);z-index:100;min-width:166px;background:#fff;border:1px solid #cbd5e1;border-radius:.65rem;box-shadow:0 8px 24px #0f172a29;overflow:hidden;padding:4px}
+.language-options button{width:100%;display:flex;gap:.65rem;align-items:center;justify-content:flex-start;border:0;background:transparent;color:#1e293b;border-radius:.4rem;padding:.55rem .65rem;text-align:left;cursor:pointer;white-space:nowrap;font-size:.9rem}
+.language-options button span:first-child{font-size:1.25rem}
+.language-options button span:last-child:not(:first-child){margin-left:auto}
+.language-options button:hover,.language-options button[aria-pressed=true]{background:#eaf2ff}
