@@ -1,5 +1,5 @@
-import ReminderCenter from '../components/reminder-center';
 'use client';
+import ReminderCenter from '../components/reminder-center';
 import {useState,useEffect} from 'react';
 import {browserClient} from '../../lib/supabase/browser';
 import SiteOperations, {type OperationsInitial} from '../components/site-operations';
