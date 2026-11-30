@@ -43,3 +43,68 @@ export async function POST(request:Request){
  return NextResponse.json({ok:true,invitationId:invite.id,channel,recipient:normalized,expiresInHours:48});
  }catch{return NextResponse.json({error:'Unexpected error'},{status:500})}
 }
+
+
+// The list intentionally excludes accepted/revoked invitations. Only active admins may view it.
+export async function GET(){
+ try{
+  const db=await serverClient();const {data:{user}}=await db.auth.getUser();
+  if(!user)return NextResponse.json({error:'Unauthorized'},{status:401});
+  const {data:membership}=await db.from('org_members').select('org_id').eq('user_id',user.id).eq('role','admin').eq('status','active').limit(1).maybeSingle();
+  if(!membership)return NextResponse.json({error:'Forbidden'},{status:403});
+  const admin=adminClient();
+  const {data,error}=await admin.from('invitations')
+   .select('id,employee_name,recipient,channel,role,created_at,expires_at')
+   .eq('org_id',membership.org_id).is('accepted_at',null).is('revoked_at',null)
+   .order('created_at',{ascending:false}).limit(200);
+  if(error)return NextResponse.json({error:'Cannot load invitations'},{status:500});
+  return NextResponse.json({invitations:data||[]});
+ }catch{return NextResponse.json({error:'Unexpected error'},{status:500})}
+}
+
+// Refresh an unaccepted invitation's token; never create another Supabase Auth user.
+export async function PATCH(request:Request){
+ try{
+  const db=await serverClient();const {data:{user}}=await db.auth.getUser();
+  if(!user)return NextResponse.json({error:'Unauthorized'},{status:401});
+  const {data:membership}=await db.from('org_members').select('org_id').eq('user_id',user.id).eq('role','admin').eq('status','active').limit(1).maybeSingle();
+  if(!membership)return NextResponse.json({error:'Forbidden'},{status:403});
+  const body=await request.json();
+  const invitationId=String(body?.invitationId||'');
+  if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(invitationId))return NextResponse.json({error:'Invalid invitation ID'},{status:400});
+  const admin=adminClient();
+  const {data:existing,error:lookupError}=await admin.from('invitations')
+   .select('id,org_id,auth_user_id,channel,recipient,created_at,expires_at,token_hash,accepted_at,revoked_at')
+   .eq('id',invitationId).eq('org_id',membership.org_id).maybeSingle();
+  if(lookupError)return NextResponse.json({error:'Unable to check invitation'},{status:500});
+  if(!existing||existing.accepted_at||existing.revoked_at)return NextResponse.json({error:'Invitation is no longer pending'},{status:409});
+  if(Date.now()-Date.parse(existing.created_at)<120000)return NextResponse.json({error:'Please wait 2 minutes before resending'},{status:429});
+  // Do not resend to a person who has since become a member of this organization.
+  const {data:joined,error:joinedError}=await admin.from('org_members').select('user_id').eq('org_id',membership.org_id).eq('user_id',existing.auth_user_id).maybeSingle();
+  if(joinedError)return NextResponse.json({error:'Cannot verify account status'},{status:500});
+  if(joined)return NextResponse.json({error:'User has already joined the organization'},{status:409});
+  const origin=process.env.APP_URL;
+  if(!origin||!origin.startsWith('https://'))return NextResponse.json({error:'APP_URL must be configured as HTTPS'},{status:500});
+  const token=randomBytes(32).toString('base64url');const hash=createHash('sha256').update(token).digest('hex');
+  const now=new Date();const expires=new Date(now.getTime()+48*3600000).toISOString();
+  // A conditional update prevents an admin from refreshing a revoked/accepted invitation.
+  const {data:updated,error:updateError}=await admin.from('invitations')
+   .update({token_hash:hash,created_at:now.toISOString(),expires_at:expires,created_by:user.id})
+   .eq('id',existing.id).eq('org_id',membership.org_id).eq('token_hash',existing.token_hash)
+   .is('accepted_at',null).is('revoked_at',null)
+   .select('id').maybeSingle();
+  if(updateError||!updated)return NextResponse.json({error:'Unable to renew invitation'},{status:409});
+  const link=`${origin}/join?token=${encodeURIComponent(token)}`;
+  try{
+   if(existing.channel==='email')await sendEmail(existing.recipient,link);
+   else await sendSms(existing.recipient,link);
+  }catch{
+   // Restore previous invitation if the provider rejected the new message.
+   await admin.from('invitations').update({token_hash:existing.token_hash,created_at:existing.created_at,expires_at:existing.expires_at})
+    .eq('id',existing.id).eq('org_id',membership.org_id).eq('token_hash',hash);
+   return NextResponse.json({error:'Delivery failed. Check provider configuration; the previous invitation is unchanged.'},{status:502});
+  }
+  await admin.from('audit_events').insert({org_id:membership.org_id,actor_id:user.id,entity:'invitation',entity_id:existing.id,action:'resent'});
+  return NextResponse.json({ok:true,recipient:existing.recipient,channel:existing.channel,expiresAt:expires});
+ }catch{return NextResponse.json({error:'Unexpected error'},{status:500})}
+}

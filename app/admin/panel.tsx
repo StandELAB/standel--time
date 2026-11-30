@@ -21,6 +21,7 @@ type Order={id:string,project_id:string,order_no:string,title:string,description
 type OrderAssignee={work_order_id:string,user_id:string};
 type Audit={id:number,actor_id:string|null,entity:string,action:string,created_at:string,before_data:Record<string,unknown>|null,after_data:Record<string,unknown>|null};
 type FeatureAccess={org_id:string,user_id:string,feature:string,enabled:boolean};
+type PendingInvite={id:string;employee_name:string;recipient:string;channel:'email'|'sms';role:string;created_at:string;expires_at:string};
 type Payroll={org_id:string,user_id:string,month_start:string,status:string,approved_at:string|null};
 type Props={orgId:string,adminUserId:string,operations:OperationsInitial,initial:{staff:User[],sites:Project[],entries:Entry[],absences:Absence[],shifts:Shift[],certs:Cert[],assignments:Assignment[],orders:Order[],orderAssignees:OrderAssignee[],payroll:Payroll[],audit:Audit[],avatars:AvatarRow[],features:FeatureAccess[]}};
 const asClock=(n:number)=>`${String(Math.floor(n/60)).padStart(2,'0')}:${String(n%60).padStart(2,'0')}`;
@@ -33,6 +34,7 @@ export default function AdminClient({orgId,adminUserId,operations,initial}:Props
  const {t}=useLanguage();
  const [tab,setTab]=useState<'overview'|'attention'|'hours'|'calendar'|'workers'|'projects'|'planning'|'absences'|'documents'|'invite'|'orders'|'operations'|'audit'|'personal'>('overview');
  const [payroll,setPayroll]=useState(initial.payroll);const [orders,setOrders]=useState(initial.orders);const [orderAssignees,setOrderAssignees]=useState(initial.orderAssignees);const [orderProject,setOrderProject]=useState('');const [orderNo,setOrderNo]=useState('');const [orderTitle,setOrderTitle]=useState('');const [orderDescription,setOrderDescription]=useState('');const [orderDue,setOrderDue]=useState('');const [orderPriority,setOrderPriority]=useState('normal');const [orderWorkers,setOrderWorkers]=useState<string[]>([]);const [orderFilter,setOrderFilter]=useState('all');const [staff,setStaff]=useState(initial.staff);const [featureAccess,setFeatureAccess]=useState(initial.features);const [sites,setSites]=useState(initial.sites);const [entries,setEntries]=useState(initial.entries);const [absences,setAbsences]=useState(initial.absences);const [shifts,setShifts]=useState(initial.shifts);const [certs,setCerts]=useState(initial.certs);const [assignments,setAssignments]=useState(initial.assignments);
+ const [pendingInvites,setPendingInvites]=useState<PendingInvite[]>([]);const [invitesBusy,setInvitesBusy]=useState(false);const [invitesLoading,setInvitesLoading]=useState(false);
  const [msg,setMsg]=useState('');const [employeeName,setEmployeeName]=useState('');const [recipient,setRecipient]=useState('');const [channel,setChannel]=useState('email');const [invRole,setInvRole]=useState('employee');
  const [workerView,setWorkerView]=useState<'active'|'archived'>('active');
  const [projectView,setProjectView]=useState<'active'|'archived'>('active');const [projectWorkerToAdd,setProjectWorkerToAdd]=useState<Record<string,string>>({});const [newName,setNewName]=useState('');const [newCode,setNewCode]=useState('');const [newClient,setNewClient]=useState('');const [newAddress,setNewAddress]=useState('');const [newCity,setNewCity]=useState('');const [newColor,setNewColor]=useState('#3976de');const [selectedUser,setSelectedUser]=useState('');const [selectedProject,setSelectedProject]=useState('');const [shiftDate,setShiftDate]=useState(new Date().toLocaleDateString('en-CA'));const [shiftStart,setShiftStart]=useState('07:00');const [shiftEnd,setShiftEnd]=useState('16:00');
@@ -214,7 +216,30 @@ export default function AdminClient({orgId,adminUserId,operations,initial}:Props
  async function addShift(){const db=browserClient();const {data,error}=await db.from('shifts').insert({org_id:orgId,user_id:selectedUser,project_id:selectedProject,work_date:shiftDate,start_minute:minutes(shiftStart),end_minute:minutes(shiftEnd)}).select().single();if(error)setMsg(error.message);else setShifts(old=>[data,...old])}
  async function addCertificate(){const db=browserClient();const {data,error}=await db.from('certificates').insert({org_id:orgId,user_id:selectedUser,kind:certKind,expires_on:certExpiry}).select().single();if(error)setMsg(error.message);else setCerts(old=>[data,...old])}
  async function approve(a:Absence,value:'approved'|'rejected'){const db=browserClient();const {error}=await db.from('absences').update({status:value,decided_at:new Date().toISOString()}).eq('id',a.id);if(error)setMsg(error.message);else setAbsences(old=>old.map(x=>x.id===a.id?{...x,status:value}:x))}
- async function invite(){setMsg('');const r=await fetch('/api/admin/invitations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({employeeName,recipient,channel,role:invRole})});const result=await r.json();setMsg(r.ok?'Приглашение отправлено на '+result.recipient:result.error||'Ошибка')}
+ async function loadInvites(){
+  setInvitesLoading(true);
+  try{const r=await fetch('/api/admin/invitations',{cache:'no-store'});const result=await r.json();
+   if(!r.ok)throw new Error(result.error||'Ошибка загрузки приглашений');
+   setPendingInvites(result.invitations||[]);
+  }catch(e){setMsg(e instanceof Error?e.message:'Ошибка загрузки приглашений')}
+  finally{setInvitesLoading(false)}
+ }
+ useEffect(()=>{if(tab==='invite')void loadInvites()},[tab]);
+ async function invite(){
+  setMsg('');setInvitesBusy(true);
+  try{const r=await fetch('/api/admin/invitations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({employeeName,recipient,channel,role:invRole})});const result=await r.json();setMsg(r.ok?'Приглашение отправлено на '+result.recipient:result.error||'Ошибка');if(r.ok)await loadInvites()}
+  catch{setMsg('Ошибка сети при отправке приглашения')}
+  finally{setInvitesBusy(false)}
+ }
+ async function resendInvite(row:PendingInvite){
+  if(!confirm(`Отправить новое приглашение для ${row.employee_name} на ${row.recipient}? Предыдущая ссылка перестанет работать.`))return;
+  setMsg('');setInvitesBusy(true);
+  try{const r=await fetch('/api/admin/invitations',{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({invitationId:row.id})});const result=await r.json();
+   setMsg(r.ok?`Приглашение повторно отправлено на ${result.recipient}. Новая ссылка действует 48 часов.`:result.error||'Ошибка повторной отправки');
+   await loadInvites();
+  }catch{setMsg('Ошибка сети при повторной отправке приглашения')}
+  finally{setInvitesBusy(false)}
+ }
  async function addOrder(){
   setMsg('');if(!orderProject||!orderNo.trim()||orderTitle.trim().length<3){setMsg('Заполни объект, номер и название задания.');return}
   const db=browserClient();const {data,error}=await db.from('work_orders').insert({org_id:orgId,project_id:orderProject,order_no:orderNo.trim(),title:orderTitle.trim(),description:orderDescription.trim(),priority:orderPriority,due_on:orderDue||null,status:'open',created_by:(await db.auth.getUser()).data.user?.id}).select('id,project_id,order_no,title,description,priority,status,due_on,created_at').single();
@@ -313,6 +338,14 @@ export default function AdminClient({orgId,adminUserId,operations,initial}:Props
  <div className="table-scroll"><table><thead><tr><th><T text={"Сотрудник"}/></th><th><T text={"Сертификат"}/></th><th><T text={"Действителен до"}/></th><th><T text={"Статус"}/></th></tr></thead><tbody>{filteredCertificates.map(c=><tr key={c.id}><td>{name(c.user_id)}</td><td>{c.kind}</td><td>{c.expires_on}</td><td><strong style={{color:certificateStatus(c)==='expired'?'#b42318':certificateStatus(c)==='valid'?'#176b43':'#975500'}}>{certificateStatusText(c)}</strong></td></tr>)}</tbody></table>{filteredCertificates.length===0&&<p className="muted"><T text={"По выбранному фильтру сертификатов нет."}/></p>}</div>
  <h3><T text={"Добавить сертификат с датой окончания"}/></h3><label><T text={"Сотрудник"}/></label><select value={selectedUser} onChange={e=>setSelectedUser(e.target.value)}><option value=""><T text={"Выберите"}/></option>{staff.map(p=><option key={p.user_id} value={p.user_id}>{p.display_name}</option>)}</select><label><T text={"Тип"}/></label><select value={certKind} onChange={e=>setCertKind(e.target.value)}>{['ID06','Lift','Fallskydd','SSG','Other'].map(x=><option key={x}>{x}</option>)}</select><label><T text={"Действителен до"}/></label><input type="date" value={certExpiry} onChange={e=>setCertExpiry(e.target.value)}/><button disabled={!selectedUser||!certExpiry} onClick={addCertificate}><T text={"Добавить"}/></button>
  <h3><T text={"Загруженные сотрудниками файлы сертификатов"}/></h3><p className="muted"><T text={"У загруженных файлов пока нет отдельного поля «Действителен до», поэтому они не включены в контроль сроков. Добавьте соответствующую запись сертификата выше."}/></p>{uploadedError&&<p className="error">{uploadedError} <T text={"— проверь миграцию 007"}/></p>}{!uploadedError&&uploadedCertificates.length===0&&<p className="muted"><T text={"Загруженных документов пока нет."}/></p>}<div className="table-scroll"><table><thead><tr><th><T text={"Сотрудник"}/></th><th><T text={"Название"}/></th><th><T text={"Файл"}/></th><th><T text={"Загружено"}/></th><th><T text={"Скачать"}/></th></tr></thead><tbody>{uploadedCertificates.map(doc=><tr key={doc.id}><td>{name(doc.user_id)}</td><td>{doc.label}</td><td>{doc.filename}</td><td>{new Date(doc.created_at).toLocaleDateString('ru-RU')}</td><td><button className="secondary" type="button" onClick={()=>void downloadUploadedCertificate(doc.storage_path,doc.filename)}><T text={"Скачать"}/></button></td></tr>)}</tbody></table></div></div>}
- {tab==='invite'&&<div className="panel"><h2><T text={"Пригласить сотрудника"}/></h2><p className="muted"><T text={"Вход доступен только после приглашения и подтверждения email или SMS. Одноразовая ссылка действует 48 часов."}/></p><label><T text={"Имя"}/></label><input value={employeeName} onChange={e=>setEmployeeName(e.target.value)}/><label><T text={"Канал"}/></label><select value={channel} onChange={e=>setChannel(e.target.value)}><option value="email">Email</option><option value="sms">SMS</option></select><label>{t(channel==='email'?'Email':'Телефон (+46...)')}</label><input value={recipient} onChange={e=>setRecipient(e.target.value)}/><label><T text={"Роль"}/></label><select value={invRole} onChange={e=>setInvRole(e.target.value)}><option value="employee"><T text={"Работник"}/></option><option value="foreman"><T text={"Бригадир"}/></option></select><button disabled={!employeeName||!recipient} onClick={invite}><T text={"Отправить приглашение"}/></button></div>}
+ {tab==='invite'&&<div className="panel"><h2><T text={"Пригласить сотрудника"}/></h2><p className="muted"><T text={"Вход доступен только после приглашения и подтверждения email или SMS. Одноразовая ссылка действует 48 часов."}/></p><label><T text={"Имя"}/></label><input value={employeeName} onChange={e=>setEmployeeName(e.target.value)}/><label><T text={"Канал"}/></label><select value={channel} onChange={e=>setChannel(e.target.value)}><option value="email">Email</option><option value="sms">SMS</option></select><label>{t(channel==='email'?'Email':'Телефон (+46...)')}</label><input value={recipient} onChange={e=>setRecipient(e.target.value)}/><label><T text={"Роль"}/></label><select value={invRole} onChange={e=>setInvRole(e.target.value)}><option value="employee"><T text={"Работник"}/></option><option value="foreman"><T text={"Бригадир"}/></option></select><button disabled={!employeeName||!recipient||invitesBusy} onClick={invite}><T text={"Отправить приглашение"}/></button>
+ <h3>{t('Ожидающие приглашения')}</h3>
+ <p className="muted">{t('Если человек не получил приглашение или ссылка истекла, отправьте новое. Старую ссылку использовать будет нельзя.')}</p>
+ <button disabled={invitesLoading||invitesBusy} onClick={()=>void loadInvites()}>{t('Обновить список')}</button>
+ {invitesLoading?<p>{t('Загрузка…')}</p>:pendingInvites.length===0?<p className="muted">{t('Нет ожидающих приглашений')}</p>:
+ <div style={{overflowX:'auto'}}><table><thead><tr><th>{t('Имя')}</th><th>{t('Получатель')}</th><th>{t('Канал')}</th><th>{t('Ссылка действительна до')}</th><th>{t('Действие')}</th></tr></thead><tbody>
+ {pendingInvites.map(row=><tr key={row.id}><td>{row.employee_name}</td><td>{row.recipient}</td><td>{row.channel==='sms'?'SMS':'Email'}</td><td>{new Date(row.expires_at).toLocaleString()}</td><td><button disabled={invitesBusy} onClick={()=>void resendInvite(row)}>{t('Отправить повторно')}</button></td></tr>)}
+ </tbody></table></div>}
+ </div>}
  </>
 }
