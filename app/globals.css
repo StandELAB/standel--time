@@ -174,3 +174,18 @@ header nav .header-signout{margin-left:auto;flex-shrink:0}
 .language-options button span:first-child{font-size:1.25rem}
 .language-options button span:last-child:not(:first-child){margin-left:auto}
 .language-options button:hover,.language-options button[aria-pressed=true]{background:#eaf2ff}
+
+/* v0.54: compact admin employee list with expandable settings */
+.worker-list{border:1px solid #dce7f2;border-radius:12px;overflow:hidden;margin-top:12px;background:#fff}
+.worker-list-item{border-bottom:1px solid #e1e9f1}
+.worker-list-item:last-child{border-bottom:0}
+.worker-list-summary{list-style:none;display:grid;grid-template-columns:minmax(180px,1.3fr) minmax(100px,.5fr) minmax(130px,1.3fr) 24px;align-items:center;gap:14px;padding:12px 16px;cursor:pointer;background:#fff}
+.worker-list-summary::-webkit-details-marker{display:none}
+.worker-list-summary:hover,.worker-list-item[open]>.worker-list-summary{background:#f2f7fc}
+.worker-list-name{display:flex;align-items:center;gap:10px;min-width:0}
+.worker-list-name strong{overflow-wrap:anywhere}
+.worker-list-role,.worker-list-sites{font-size:13px;color:#51697f;min-width:0;overflow-wrap:anywhere}
+.worker-list-toggle{font-size:20px;transition:transform .15s ease}
+.worker-list-item[open] .worker-list-toggle{transform:rotate(180deg)}
+.worker-list-settings{padding:14px 16px 18px;border-top:1px solid #e1e9f1;background:#f8fbff}
+@media(max-width:700px){.worker-list-summary{grid-template-columns:minmax(0,1fr) auto 22px;gap:8px;padding:10px}.worker-list-sites{grid-column:1 / -1;grid-row:2}.worker-list-role{font-size:12px}.worker-list-toggle{grid-column:3;grid-row:1}}
