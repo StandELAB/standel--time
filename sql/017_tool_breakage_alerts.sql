@@ -33,7 +33,7 @@ drop policy if exists tool_breakage_alerts_admin_update on public.tool_breakage_
 create policy tool_breakage_alerts_admin_update on public.tool_breakage_alerts
  for update to authenticated using (private.is_admin(org_id)) with check (private.is_admin(org_id));
 revoke all on public.tool_breakage_alerts from public,anon,authenticated;
-grant select to authenticated on public.tool_breakage_alerts;
+grant select on public.tool_breakage_alerts to authenticated;
 grant update (acknowledged_at,acknowledged_by) on public.tool_breakage_alerts to authenticated;
 
 create or replace function public.notify_broken_issued_tool()
