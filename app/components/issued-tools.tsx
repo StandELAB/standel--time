@@ -5,7 +5,7 @@ import {browserClient} from '../../lib/supabase/browser';
 
 type Tool={id:string;tool_name:string;serial_number:string;created_at:string;is_broken:boolean};
 export default function IssuedTools({orgId,userId}:{orgId:string;userId:string}){
- const [tools,setTools]=useState<T[]>([]);
+ const [tools,setTools]=useState<Tool[]>([]);
  const [toolName,setToolName]=useState('');
  const [serial,setSerial]=useState('');
  const [busy,setBusy]=useState(false);
