@@ -2,6 +2,7 @@
 import {T} from '../../lib/i18n';
 import ReminderCenter from '../components/reminder-center';
 import ToolBreakageAlerts from '../components/tool-breakage-alerts';
+import AdminAbsenceNotices from '../components/admin-absence-notices';
 import {useState,useEffect} from 'react';
 import {browserClient} from '../../lib/supabase/browser';
 import SiteOperations, {type OperationsInitial} from '../components/site-operations';
@@ -35,6 +36,12 @@ export default function AdminClient({orgId,adminUserId,operations,initial}:Props
  const {t}=useLanguage();
  const [tab,setTab]=useState<'overview'|'attention'|'hours'|'calendar'|'workers'|'projects'|'planning'|'absences'|'documents'|'invite'|'orders'|'operations'|'audit'|'personal'>('overview');
  const [payroll,setPayroll]=useState(initial.payroll);const [orders,setOrders]=useState(initial.orders);const [orderAssignees,setOrderAssignees]=useState(initial.orderAssignees);const [orderProject,setOrderProject]=useState('');const [orderNo,setOrderNo]=useState('');const [orderTitle,setOrderTitle]=useState('');const [orderDescription,setOrderDescription]=useState('');const [orderDue,setOrderDue]=useState('');const [orderPriority,setOrderPriority]=useState('normal');const [orderWorkers,setOrderWorkers]=useState<string[]>([]);const [orderFilter,setOrderFilter]=useState('all');const [staff,setStaff]=useState(initial.staff);const [featureAccess,setFeatureAccess]=useState(initial.features);const [sites,setSites]=useState(initial.sites);const [entries,setEntries]=useState(initial.entries);const [absences,setAbsences]=useState(initial.absences);const [shifts,setShifts]=useState(initial.shifts);const [certs,setCerts]=useState(initial.certs);const [assignments,setAssignments]=useState(initial.assignments);
+ useEffect(()=>{if(tab!=='absences'&&tab!=='calendar')return;
+  let alive=true;
+  const reload=async()=>{const {data,error}=await browserClient().from('absences').select('id,user_id,start_date,end_date,kind,status').eq('org_id',orgId).order('start_date',{ascending:false}).limit(2000);if(alive){if(error)setMsg('Не удалось обновить отсутствия: '+error.message);else setAbsences((data||[]) as Absence[])}};
+  void reload();const timer=window.setInterval(()=>{if(!document.hidden)void reload()},30000);
+  return()=>{alive=false;window.clearInterval(timer)};
+ },[tab,orgId]);
  const [pendingInvites,setPendingInvites]=useState<PendingInvite[]>([]);const [invitesBusy,setInvitesBusy]=useState(false);const [invitesLoading,setInvitesLoading]=useState(false);
  const [msg,setMsg]=useState('');const [employeeName,setEmployeeName]=useState('');const [recipient,setRecipient]=useState('');const [channel,setChannel]=useState('email');const [invRole,setInvRole]=useState('employee');
  const [issuedTools,setIssuedTools]=useState<{id:string;user_id:string;tool_name:string;serial_number:string;is_broken:boolean}[]>([]);
@@ -271,6 +278,7 @@ export default function AdminClient({orgId,adminUserId,operations,initial}:Props
 
  return <><h1>StandEL Time</h1>
  {(tab==='overview'||tab==='workers')&&<ToolBreakageAlerts orgId={orgId} staff={staff}/> }
+ {tab==='overview'&&<AdminAbsenceNotices orgId={orgId} staff={staff} openAbsences={()=>setTab('absences')}/>}
  <div className="admin-section-menu">
   <select aria-label={t('Выберите раздел')} value={tab} onChange={e=>{setTab(e.target.value as typeof tab);setMsg('')}}>
    <option value="overview">{t('Главная')}</option>
@@ -354,7 +362,7 @@ export default function AdminClient({orgId,adminUserId,operations,initial}:Props
  {sites.filter(p=>projectView==='active'?!p.archived_at:!!p.archived_at).length===0&&<p className="muted">{t(projectView==='active'?'Действующих объектов нет.':'Архив пока пуст.')}</p>}
  </div></>}
  {tab==='planning'&&<><div className="panel"><h2><T text={"Назначение и график"}/></h2><label><T text={"Сотрудник"}/></label><select value={selectedUser} onChange={e=>setSelectedUser(e.target.value)}><option value=""><T text={"Выберите"}/></option>{staff.map(p=><option key={p.user_id} value={p.user_id}>{p.display_name}</option>)}</select><label><T text={"Объект"}/></label><select value={selectedProject} onChange={e=>setSelectedProject(e.target.value)}><option value=""><T text={"Выберите"}/></option>{sites.filter(p=>!p.archived_at).map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select><p className="muted"><T text={"Для выбора объекта назначение администратора больше не требуется. Здесь можно планировать смены."}/></p><div className="cols"><div><label><T text={"Дата смены"}/></label><input type="date" value={shiftDate} onChange={e=>setShiftDate(e.target.value)}/></div><div><label><T text={"Время"}/></label><div className="cols"><input type="time" value={shiftStart} onChange={e=>setShiftStart(e.target.value)}/><input type="time" value={shiftEnd} onChange={e=>setShiftEnd(e.target.value)}/></div></div></div><button disabled={!selectedUser||!selectedProject||minutes(shiftEnd)<=minutes(shiftStart)} onClick={addShift}><T text={"Добавить смену"}/></button></div><div className="panel">{shifts.map(s=><p key={s.id}>{s.work_date} · {name(s.user_id)} · {site(s.project_id)?.name} · {asClock(s.start_minute)}–{asClock(s.end_minute)}</p>)}</div></>}
- {tab==='absences'&&<div className="panel"><h2><T text={"Отсутствия и заявки"}/></h2>{absences.map(a=><div key={a.id} className="panel"><Avatar userId={a.user_id} name={name(a.user_id)} path={avatarPath(a.user_id)} size={28}/> <b>{name(a.user_id)}</b> · {a.kind} · {a.start_date}—{a.end_date} · {a.status}{a.status==='pending'&&<p><button onClick={()=>approve(a,'approved')}><T text={"Одобрить"}/></button> <button className="secondary" onClick={()=>approve(a,'rejected')}><T text={"Отклонить"}/></button></p>}</div>)}</div>}
+ {tab==='absences'&&<div className="panel"><h2><T text={"Отсутствия и заявки"}/></h2>{absences.map(a=><div key={a.id} className="panel"><Avatar userId={a.user_id} name={name(a.user_id)} path={avatarPath(a.user_id)} size={28}/> <b>{name(a.user_id)}</b> · {absenceLabel(a.kind)} · {a.start_date}—{a.end_date} · {a.status}{a.status==='pending'&&<p><button onClick={()=>approve(a,'approved')}><T text={"Одобрить"}/></button> <button className="secondary" onClick={()=>approve(a,'rejected')}><T text={"Отклонить"}/></button></p>}</div>)}</div>}
  {tab==='documents'&&<div className="panel"><h2><T text={"Контроль ID06 и сертификатов"}/></h2><p className="muted"><T text={"Сроки действия записей сертификатов StandEL. Предупреждения рассчитываются при открытии страницы; уведомления по email пока не отправляются автоматически."}/></p>
  <div className="cols"><div className="panel"><strong><T text={"Просрочены"}/></strong><h2>{certificateCounts.expired}</h2></div><div className="panel"><strong><T text={"Истекают в течение 30 дней"}/></strong><h2>{certificateCounts.soon30}</h2></div><div className="panel"><strong><T text={"Истекают в течение 60 дней"}/></strong><h2>{certificateCounts.soon60}</h2></div></div>
  <label htmlFor="cert-status-filter"><T text={"Показать сертификаты"}/></label><select id="cert-status-filter" value={certFilter} onChange={e=>setCertFilter(e.target.value as typeof certFilter)}><option value="all"><T text={"Все ("}/>{certs.length})</option><option value="expired"><T text={"Просроченные"}/></option><option value="soon30"><T text={"Истекают в ближайшие 30 дней"}/></option><option value="soon60"><T text={"Истекают в ближайшие 60 дней"}/></option><option value="valid"><T text={"Действуют более 60 дней"}/></option></select>
