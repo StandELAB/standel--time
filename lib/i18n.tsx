@@ -614,6 +614,13 @@ const labels:Record<Language,Record<string,string>>={
   "Изменить email": "Изменить email"
  },
  "en": {
+  "Убрать с объекта": "Remove from project",
+  "Добавить работника на объект": "Add an employee to the project",
+  "Добавить на объект": "Add to project",
+  "Все активные работники уже находятся на этом объекте.": "All active employees are already on this project.",
+  "Работники на объекте (": "Employees on project (",
+  "Администратор может добавлять и убирать работников на каждом объекте. Ранее зарегистрированные часы сохраняются. Сотрудники также могут самостоятельно выбрать действующий объект. Нажмите «Обновить список», чтобы увидеть изменения.": "Administrators can add or remove employees from each project. Previously logged hours are retained. Employees can also select active projects themselves. Refresh to see changes.",
+
   "Исправить: я работал в этот день": "Correct: I worked on this day",
   "Состояние инструмента": "Tool condition",
   "Исправен": "Working",
@@ -1224,6 +1231,13 @@ const labels:Record<Language,Record<string,string>>={
   "Изменить email": "Change email"
  },
  "sv": {
+  "Убрать с объекта": "Ta bort från projekt",
+  "Добавить работника на объект": "Lägg till medarbetare på projekt",
+  "Добавить на объект": "Lägg till i projekt",
+  "Все активные работники уже находятся на этом объекте.": "Alla aktiva medarbetare finns redan på projektet.",
+  "Работники на объекте (": "Medarbetare på projekt (",
+  "Администратор может добавлять и убирать работников на каждом объекте. Ранее зарегистрированные часы сохраняются. Сотрудники также могут самостоятельно выбрать действующий объект. Нажмите «Обновить список», чтобы увидеть изменения.": "Administratörer kan lägga till och ta bort medarbetare från varje projekt. Redan registrerade timmar sparas. Medarbetare kan också själva välja aktiva projekt. Uppdatera listan för att se ändringar.",
+
   "Исправить: я работал в этот день": "Rätta: Jag arbetade den här dagen",
   "Состояние инструмента": "Verktygets skick",
   "Исправен": "Fungerar",
