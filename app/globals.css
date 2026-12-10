@@ -174,3 +174,12 @@ header nav .header-signout{margin-left:auto;flex-shrink:0}
 .language-options button span:first-child{font-size:1.25rem}
 .language-options button span:last-child:not(:first-child){margin-left:auto}
 .language-options button:hover,.language-options button[aria-pressed=true]{background:#eaf2ff}
+
+/* v0.62: Swedish public holidays and holiday eves in all shared calendars. */
+.swedish-calendar .calendar-day-slot {display:flex;flex-direction:column;align-items:stretch;overflow:hidden}
+.swedish-calendar .calendar-day-slot > .calday {flex:1;height:auto;min-height:55px}
+.swedish-calendar .calendar-public-holiday > .calday:not(.recorded):not(.nonworking):not(.selected) {background:#fff1f2;color:#991b1b}
+.swedish-calendar .calendar-holiday-label {display:block;flex-shrink:0;max-width:100%;padding:2px 3px;text-align:center;line-height:1.2;font-size:10px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none}
+.swedish-calendar .calendar-holiday-public {background:#be123c;color:#fff}
+.swedish-calendar .calendar-holiday-eve {background:#fef3c7;color:#92400e}
+@media(max-width:650px){.swedish-calendar .calendar-day-slot > .calday{min-height:43px}.swedish-calendar .calendar-holiday-label{font-size:8px;padding:2px 1px}}

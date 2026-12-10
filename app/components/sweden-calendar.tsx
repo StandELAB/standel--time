@@ -1,6 +1,7 @@
 'use client';
 import {useLanguage} from '../../lib/i18n';
 import type {ReactNode} from 'react';
+import {getSwedishHolidays} from '../../lib/swedish-holidays';
 
 /** ISO 8601: Monday first; week 1 contains the first Thursday of the year. */
 export function isoWeekNumber(date: Date): number {
@@ -42,7 +43,10 @@ export default function SwedishCalendar({month, renderDay}: {month: string; rend
     {calendarWeeks(month).map(week => <div className="calendar-week-row" key={`${month}-${week.days[0].date}`}>
       <div className="calendar-week-number" title={`Vecka ${week.weekNumber}`}>v.{week.weekNumber}</div>
       {week.days.map(day => day.inMonth
-        ? <div className="calendar-day-slot" key={day.date}>{renderDay(day.date, day.day)}</div>
+        ? <div className={'calendar-day-slot'+(getSwedishHolidays(day.date).some(x=>x.kind==='public')?' calendar-public-holiday':'')} key={day.date}>
+          {renderDay(day.date, day.day)}
+          {getSwedishHolidays(day.date).map((holiday,index)=><span key={index} className={'calendar-holiday-label '+(holiday.kind==='public'?'calendar-holiday-public':'calendar-holiday-eve')} title={holiday.name[language]} aria-label={holiday.name[language]}>{holiday.short[language]}</span>)}
+        </div>
         : <div className="calendar-day-outside" aria-hidden="true" key={day.date}>{day.day}</div>)}
     </div>)}
   </div>;
