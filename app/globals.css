@@ -183,3 +183,14 @@ header nav .header-signout{margin-left:auto;flex-shrink:0}
 .swedish-calendar .calendar-holiday-public {background:#be123c;color:#fff}
 .swedish-calendar .calendar-holiday-eve {background:#fef3c7;color:#92400e}
 @media(max-width:650px){.swedish-calendar .calendar-day-slot > .calday{min-height:43px}.swedish-calendar .calendar-holiday-label{font-size:8px;padding:2px 1px}}
+
+/* v0.63: consistent compact time selection on iOS, Android and desktop. */
+.standel-time-range{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
+.standel-compact-time{min-width:0}
+.standel-compact-time label{margin:0 0 7px}
+.standel-compact-time-fields{display:flex;align-items:center;gap:4px;min-width:0}
+.standel-compact-time-fields select{min-width:0;flex:1 1 0;width:0;min-height:48px;padding:10px 6px;font-size:16px;text-align:center;text-align-last:center;background:#fff;color:#182b40}
+.standel-compact-time-fields span{font-size:23px;font-weight:700;color:#19497b}
+.standel-time-total{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0;padding:12px;background:#edf5ff;border:1px solid #d5e5f7;border-radius:10px}
+.standel-time-total strong{font-size:20px;white-space:nowrap;color:#176443}
+@media(max-width:390px){.standel-time-range{gap:7px}.standel-compact-time-fields select{padding:9px 2px}}
