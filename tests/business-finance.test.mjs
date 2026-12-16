@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import {calculateFinance,sumKnown} from '../lib/business-finance.ts';
+const projects=[{id:'p',name:'A',project_code:null,client_name:null,archived_at:null}];
+const time=[{project_id:'p',user_id:'w',hours:10,category:'regular',work_date:'2026-12-01'},{project_id:'p',user_id:'w',hours:2,category:'overtime',work_date:'2026-12-02'}];
+const plan={project_id:'p',billing_mode:'hourly',regular_rate:430,overtime_rate:600,ob_rate:null,fixed_revenue:null,planned_hours:11,planned_revenue:6000};
+const worker={user_id:'w',regular_cost:280,overtime_cost:420,ob_cost:null};
+const exp=[{id:'e',project_id:'p',expense_date:'2026-12-03',category:'housing',description:'test',amount_sek:400}];
+const calc=(plans=[plan],workers=[worker],payroll=[])=>calculateFinance(projects,time,plans,workers,exp,payroll)[0];
+let r=calc();assert.equal(r.hours,12);assert.equal(r.unlockedHours,12);assert.equal(r.revenue,5500);assert.equal(r.labor,3640);assert.equal(r.expenses,400);assert.equal(r.result,1460);assert.equal(r.margin,26.55);
+assert.equal(calc([], [worker]).revenue,null);assert.equal(calc([plan],[]).result,null);assert.equal(calc([plan],[]).labor,null);assert.deepEqual(calc([plan],[]).missingWorkerIds,['w']);
+assert.equal(calc([{...plan,overtime_rate:null}]).revenue,null);assert.equal(calc([{...plan,overtime_rate:0}]).revenue,4300);
+assert.equal(calc([{...plan,billing_mode:'fixed',fixed_revenue:6500}]).result,2460);
+assert.equal(calc([plan],[worker],[{user_id:'w',status:'approved'}]).unlockedHours,0);
+assert.equal(sumKnown([1,null]),null);assert.equal(sumKnown([0,5]),5);
+console.log('PASS: hourly, overtime, fixed-price, missing-rate, zero-rate, cost, margins, unlocked-hours, totals');

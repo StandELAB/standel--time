@@ -4,6 +4,7 @@ import {browserClient} from './supabase/browser';
 export type Language='ru'|'en'|'sv';
 const labels:Record<Language,Record<string,string>>={
  "ru": {
+  "Финансы объектов": "Финансы объектов",
   "Исправить: я работал в этот день": "Исправить: я работал в этот день",
   "Состояние инструмента": "Состояние инструмента",
   "Исправен": "Исправен",
@@ -614,6 +615,7 @@ const labels:Record<Language,Record<string,string>>={
   "Изменить email": "Изменить email"
  },
  "en": {
+  "Финансы объектов": "Project finance",
   "Убрать с объекта": "Remove from project",
   "Добавить работника на объект": "Add an employee to the project",
   "Добавить на объект": "Add to project",
@@ -1231,6 +1233,7 @@ const labels:Record<Language,Record<string,string>>={
   "Изменить email": "Change email"
  },
  "sv": {
+  "Финансы объектов": "Projektekonomi",
   "Убрать с объекта": "Ta bort från projekt",
   "Добавить работника на объект": "Lägg till medarbetare på projekt",
   "Добавить на объект": "Lägg till i projekt",
