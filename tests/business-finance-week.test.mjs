@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import {calculateFinancePeriod,financePeriod,financeWeekLabel,shiftFinanceDate} from '../lib/business-finance.ts';
+const projects=[{id:'p',name:'A',project_code:null,client_name:null,archived_at:null}];
+const p={project_id:'p',billing_mode:'hourly',regular_rate:430,overtime_rate:600,ob_rate:null,fixed_revenue:null,planned_hours:310,planned_revenue:31000};
+const w={user_id:'w',regular_cost:280,overtime_cost:420,ob_cost:null};
+const row=(date,hours,category='regular')=>({project_id:'p',user_id:'w',hours,category,work_date:date});
+const exp=(date,amount)=>({id:date,project_id:'p',expense_date:date,category:'housing',description:'test',amount_sek:amount});
+let period=financePeriod('week','2026-12-16');
+assert.deepEqual(period,{start:'2026-12-14',end:'2026-12-20',weekly:true});
+assert.equal(financeWeekLabel(period.start),'v.51 / 2026');
+assert.equal(financeWeekLabel(financePeriod('week','2027-01-01').start),'v.53 / 2026');
+assert.equal(financeWeekLabel(financePeriod('week','2027-01-04').start),'v.01 / 2027');
+assert.equal(shiftFinanceDate('2026-12-28',7),'2027-01-04');
+const calc=(time,plans,workers,expenses=[],payroll=[],range=period)=>calculateFinancePeriod(projects,time,plans,workers,expenses,payroll,range)[0];
+let r=calc([row('2026-12-13',100),row('2026-12-14',8),row('2026-12-20',2,'overtime'),row('2026-12-21',100)],[{...p,month_start:'2026-12-01'}],[{...w,month_start:'2026-12-01'}],[exp('2026-12-15',200),exp('2026-12-21',500)]);
+assert.equal(r.hours,10);assert.equal(r.unlockedHours,10);assert.equal(r.revenue,4640);assert.equal(r.labor,3080);assert.equal(r.expenses,200);assert.equal(r.result,1360);assert.equal(r.plannedHours,70);assert.equal(r.plannedRevenue,7000);
+period=financePeriod('week','2027-01-01');
+const td=[row('2026-12-29',10),row('2027-01-02',8)];const pd=[{...p,month_start:'2026-12-01'},{...p,month_start:'2027-01-01',regular_rate:500}];const wd=[{...w,month_start:'2026-12-01'},{...w,month_start:'2027-01-01',regular_cost:300}];
+r=calc(td,pd,wd,[exp('2026-12-30',100),exp('2027-01-01',50)],[{user_id:'w',month_start:'2026-12-01',status:'approved'}],period);
+assert.equal(r.hours,18);assert.equal(r.unlockedHours,8);assert.equal(r.revenue,8300);assert.equal(r.labor,5200);assert.equal(r.expenses,150);assert.equal(r.result,2950);assert.equal(r.plannedHours,70);
+assert.equal(calc(td,pd.slice(0,1),wd,[],[],period).revenue,null);
+assert.equal(calc(td,pd,wd.slice(0,1),[],[],period).labor,null);
+assert.equal(calc(td.slice(0,1),pd.slice(0,1),wd,[],[],period).plannedRevenue,null);
+const fixedPd=pd.map((x,i)=>({...x,billing_mode:'fixed',fixed_revenue:i?62000:31000}));
+assert.equal(calc(td,fixedPd,wd,[],[],period).revenue,10000);
+// Proration portions spanning a whole month must reconcile to exact monthly totals.
+const january=financePeriod('month','2027-01');
+const fixed=[{...p,month_start:'2027-01-01',billing_mode:'fixed',fixed_revenue:100.01,planned_hours:100.01}];
+let revenue=0,hours=0;
+for(let start=january.start;start<=january.end;){let end=shiftFinanceDate(start,6);if(end>january.end)end=january.end;const x=calc([],fixed,[],[],[],{start,end,weekly:true});revenue+=x.revenue;hours+=x.plannedHours;start=shiftFinanceDate(end,1)}
+assert.equal(Math.round(revenue*100),10001);assert.equal(Math.round(hours*100),10001);
+assert.equal(calc([],fixed,[],[],[],january).revenue,100.01);
+console.log('PASS: ISO weeks and year boundary, period filtering, rates per month, open payroll, fixed allocation, missing monthly config, reconciliation');

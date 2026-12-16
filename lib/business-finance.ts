@@ -38,3 +38,58 @@ export function calculateFinance(projects:FinanceProject[],time:FinanceTime[],pl
  });
 }
 export function sumKnown(values:(number|null)[]):number|null{return values.some(v=>v===null)?null:round(values.reduce<number>((s,v)=>s+Number(v),0))}
+
+export type DatedProjectMonth=ProjectMonth&{month_start:string};
+export type DatedWorkerMonth=WorkerMonth&{month_start:string};
+export type DatedPayrollMonth=PayrollMonth&{month_start:string};
+export type FinancePeriod={start:string;end:string;weekly:boolean};
+const dateString=(d:Date)=>d.toISOString().slice(0,10);
+export function shiftFinanceDate(date:string,days:number):string{
+ const d=new Date(date+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+days);return dateString(d);
+}
+export function financePeriod(mode:'month'|'week',selection:string):FinancePeriod{
+ if(mode==='month'){const end=dateString(new Date(Date.UTC(Number(selection.slice(0,4)),Number(selection.slice(5,7)),0)));return {start:selection+'-01',end,weekly:false}}
+ const d=new Date(selection+'T12:00:00Z'),start=shiftFinanceDate(selection,-((d.getUTCDay()+6)%7));
+ return {start,end:shiftFinanceDate(start,6),weekly:true};
+}
+export function financeWeekLabel(start:string):string{
+ const thursday=new Date(shiftFinanceDate(start,3)+'T12:00:00Z'),year=thursday.getUTCFullYear();
+ const jan1=new Date(Date.UTC(year,0,1,12));
+ const week=Math.ceil(((thursday.getTime()-jan1.getTime())/86400000+1)/7);
+ return 'v.'+String(week).padStart(2,'0')+' / '+year;
+}
+function monthSlices(period:FinancePeriod){
+ const slices:{month:string;start:string;end:string;days:number}[]=[];
+ let start=period.start;
+ while(start<=period.end){
+  const month=start.slice(0,7)+'-01',endMonth=financePeriod('month',start.slice(0,7)).end;
+  const end=endMonth<period.end?endMonth:period.end;
+  slices.push({month,start,end,days:Number(endMonth.slice(8,10))});
+  start=shiftFinanceDate(end,1);
+ }
+ return slices;
+}
+// Allocating a monthly amount by calendar days uses cumulative rounding:
+// adjacent period portions add up to the exact monthly amount (to the cent).
+function prorate(value:number|null,slice:{start:string;end:string;days:number}):number|null{
+ if(value===null||value===undefined)return null;
+ const n=Number(value);
+ return round(round(n*Number(slice.end.slice(8,10))/slice.days)-round(n*(Number(slice.start.slice(8,10))-1)/slice.days));
+}
+export function calculateFinancePeriod(projects:FinanceProject[],time:FinanceTime[],plans:DatedProjectMonth[],workers:DatedWorkerMonth[],expenses:Expense[],payroll:DatedPayrollMonth[],period:FinancePeriod):Result[]{
+ const slices=monthSlices(period);
+ const chunks=slices.map(s=>{
+  const rows=time.filter(x=>x.work_date>=s.start&&x.work_date<=s.end);
+  const costs=expenses.filter(x=>x.expense_date>=s.start&&x.expense_date<=s.end);
+  const monthPlans=plans.filter(x=>x.month_start===s.month).map(p=>period.weekly?{...p,fixed_revenue:prorate(p.fixed_revenue,s),planned_hours:prorate(p.planned_hours,s),planned_revenue:prorate(p.planned_revenue,s)}:p);
+  const result=calculateFinance(projects,rows,monthPlans,workers.filter(x=>x.month_start===s.month),costs,payroll.filter(x=>x.month_start===s.month));
+  return result
+ });
+ return projects.map(project=>{
+  // For a crossing week, do not report a partial plan or revenue as a full-period value.
+  const rows=chunks.map(c=>c.find(r=>r.project.id===project.id)!);
+  const revenue=sumKnown(rows.map(r=>r.revenue)),labor=sumKnown(rows.map(r=>r.labor)),direct=sumKnown(rows.map(r=>r.expenses))??0;
+  const result=revenue===null||labor===null?null:round(revenue-labor-direct);
+  return {project,hours:sumKnown(rows.map(r=>r.hours))??0,unlockedHours:sumKnown(rows.map(r=>r.unlockedHours))??0,revenue,labor,expenses:direct,result,margin:result!==null&&revenue!==null&&revenue>0?round(result/revenue*100):null,plannedHours:sumKnown(rows.map(r=>r.plannedHours)),plannedRevenue:sumKnown(rows.map(r=>r.plannedRevenue)),missingWorkerIds:[...new Set(rows.flatMap(r=>r.missingWorkerIds))],missingRevenue:rows.some(r=>r.missingRevenue)};
+ });
+}

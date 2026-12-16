@@ -5,7 +5,6 @@ import ToolBreakageAlerts from '../components/tool-breakage-alerts';
 import AdminAbsenceNotices from '../components/admin-absence-notices';
 import {useState,useEffect} from 'react';
 import {browserClient} from '../../lib/supabase/browser';
-import SiteOperations, {type OperationsInitial} from '../components/site-operations';
 import {Avatar,type AvatarRow} from '../components/avatar';
 import PersonalData from '../components/personal-data';
 import {exportXlsx} from '../../lib/export-xlsx';
@@ -26,16 +25,16 @@ type Audit={id:number,actor_id:string|null,entity:string,action:string,created_a
 type FeatureAccess={org_id:string,user_id:string,feature:string,enabled:boolean};
 type PendingInvite={id:string;employee_name:string;recipient:string;channel:'email'|'sms';role:string;created_at:string;expires_at:string};
 type Payroll={org_id:string,user_id:string,month_start:string,status:string,approved_at:string|null};
-type Props={orgId:string,adminUserId:string,operations:OperationsInitial,initial:{staff:User[],sites:Project[],entries:Entry[],absences:Absence[],shifts:Shift[],certs:Cert[],assignments:Assignment[],orders:Order[],orderAssignees:OrderAssignee[],payroll:Payroll[],audit:Audit[],avatars:AvatarRow[],features:FeatureAccess[]}};
+type Props={orgId:string,adminUserId:string,initial:{staff:User[],sites:Project[],entries:Entry[],absences:Absence[],shifts:Shift[],certs:Cert[],assignments:Assignment[],orders:Order[],orderAssignees:OrderAssignee[],payroll:Payroll[],audit:Audit[],avatars:AvatarRow[],features:FeatureAccess[]}};
 const asClock=(n:number)=>`${String(Math.floor(n/60)).padStart(2,'0')}:${String(n%60).padStart(2,'0')}`;
 const minutes=(s:string)=>Number(s.slice(0,2))*60+Number(s.slice(3,5));
 // Use UTC dates to keep Swedish ISO weeks stable across browsers and time zones.
 const isoMonday=(day:string)=>{const date=new Date(day+'T12:00:00Z');date.setUTCDate(date.getUTCDate()-((date.getUTCDay()+6)%7));return date.toISOString().slice(0,10)};
 const isoSunday=(monday:string)=>{const date=new Date(monday+'T12:00:00Z');date.setUTCDate(date.getUTCDate()+6);return date.toISOString().slice(0,10)};
 const isoWeekYear=(day:string)=>{const date=new Date(isoMonday(day)+'T12:00:00Z');date.setUTCDate(date.getUTCDate()+3);return date.getUTCFullYear()};
-export default function AdminClient({orgId,adminUserId,operations,initial}:Props){
+export default function AdminClient({orgId,adminUserId,initial}:Props){
  const {t}=useLanguage();
- const [tab,setTab]=useState<'overview'|'attention'|'hours'|'calendar'|'workers'|'projects'|'planning'|'absences'|'documents'|'invite'|'orders'|'operations'|'audit'|'personal'|'business'>('overview');
+ const [tab,setTab]=useState<'overview'|'attention'|'hours'|'calendar'|'workers'|'projects'|'planning'|'absences'|'documents'|'invite'|'orders'|'audit'|'personal'|'business'>('overview');
  const [payroll,setPayroll]=useState(initial.payroll);const [orders,setOrders]=useState(initial.orders);const [orderAssignees,setOrderAssignees]=useState(initial.orderAssignees);const [orderProject,setOrderProject]=useState('');const [orderNo,setOrderNo]=useState('');const [orderTitle,setOrderTitle]=useState('');const [orderDescription,setOrderDescription]=useState('');const [orderDue,setOrderDue]=useState('');const [orderPriority,setOrderPriority]=useState('normal');const [orderWorkers,setOrderWorkers]=useState<string[]>([]);const [orderFilter,setOrderFilter]=useState('all');const [staff,setStaff]=useState(initial.staff);const [featureAccess,setFeatureAccess]=useState(initial.features);const [sites,setSites]=useState(initial.sites);const [entries,setEntries]=useState(initial.entries);const [absences,setAbsences]=useState(initial.absences);const [shifts,setShifts]=useState(initial.shifts);const [certs,setCerts]=useState(initial.certs);const [assignments,setAssignments]=useState(initial.assignments);
  useEffect(()=>{if(tab!=='absences'&&tab!=='calendar')return;
   let alive=true;
@@ -215,7 +214,6 @@ export default function AdminClient({orgId,adminUserId,operations,initial}:Props
   else if(tab==='planning'){columns=['Дата','Сотрудник','Объект','Начало','Окончание'];records=shifts.map(s=>[s.work_date,name(s.user_id),site(s.project_id)?.name||'',asClock(s.start_minute),asClock(s.end_minute)])}
   else if(tab==='documents'){columns=['Сотрудник','Тип сертификата','Годен до'];records=certs.map(c=>[name(c.user_id),c.kind,c.expires_on])}
   else if(tab==='audit'){columns=['Дата','Пользователь','Сущность','Действие','Было','Стало'];records=initial.audit.map(a=>[a.created_at,a.actor_id?name(a.actor_id):'',a.entity,a.action,JSON.stringify(a.before_data||{}),JSON.stringify(a.after_data||{})])}
-  else if(tab==='operations'){columns=['Тип','Дата','Объект','Сотрудник','Содержание','Количество/часы'];records=[...operations.materials.map(m=>['Material',m.work_date,site(m.project_id)?.name||'',name(m.user_id),m.item_name+' ('+m.unit+')',Number(m.quantity)]),...operations.diaries.map(d=>['Dagbok',d.work_date,site(d.project_id)?.name||'',name(d.user_id),d.description,'']),...operations.atas.map(a=>['ÄTA','',site(a.project_id)?.name||'',name(a.requested_by),a.title+' / '+a.status,Number(a.proposed_hours)])]}
   else{columns=['Раздел'];records=[['Для этого раздела нет отдельных записей для экспорта']]}
   if(tab==='attention'&&!attentionStaff){setMsg('Сначала выбери конкретного сотрудника для контроля табеля');return}
   if(type==='xlsx')exportXlsx('StandEL_'+tab,columns,records);else printData(heading,columns,records);
@@ -318,11 +316,8 @@ export default function AdminClient({orgId,adminUserId,operations,initial}:Props
    <option value="attention">{t('Контроль табелей')}</option>
    <option value="personal">{t('Личные данные')}</option>
    <option value="calendar">{t('Календарь')}</option>
-   <option value="planning">{t('Графики')}</option>
    <option value="absences">{t('Отсутствия')}</option>
    <option value="documents"><T text={"ID06 / сертификаты"}/></option>
-   <option value="orders">Arbetsorder</option>
-   <option value="operations">Material / Dagbok / ÄTA</option>
    <option value="invite">{t('Приглашения')}</option>
    <option value="audit">{t('История изменений')}</option>
   </select>
@@ -372,7 +367,6 @@ export default function AdminClient({orgId,adminUserId,operations,initial}:Props
  <label><T text={"Назначить электриков"}/></label><div className="worker-choice">{staff.filter(x=>x.status==='active'&&assignments.some(a=>a.project_id===orderProject&&a.user_id===x.user_id)).map(x=><label className="checkrow" key={x.user_id}><input type="checkbox" checked={orderWorkers.includes(x.user_id)} onChange={e=>setOrderWorkers(a=>e.target.checked?[...a,x.user_id]:a.filter(id=>id!==x.user_id))}/>{x.display_name}</label>)}{orderProject&&!assignments.some(a=>a.project_id===orderProject)&&<p className="muted"><T text={"Сначала назначьте работников на объект в разделе «Графики»."}/></p>}</div><button disabled={!orderProject||!orderNo.trim()||orderTitle.trim().length<3} onClick={addOrder}><T text={"Создать Arbetsorder"}/></button></div>
  <div className="panel"><h2><T text={"Все рабочие задания ("}/>{orders.length})</h2><label><T text={"Объект"}/></label><select value={orderFilter} onChange={e=>setOrderFilter(e.target.value)}><option value="all"><T text={"Все объекты"}/></option>{sites.map(p=><option value={p.id} key={p.id}>{p.name}</option>)}</select>
  {orders.filter(o=>orderFilter==='all'||o.project_id===orderFilter).map(o=><div key={o.id} className="order-card" style={{borderLeft:`5px solid ${site(o.project_id)?.color||'#8ea1b5'}`}}><div className="order-header"><div><strong>{o.order_no} · {o.title}</strong><p className="muted">{site(o.project_id)?.name} · {o.priority} <T text={"· Срок:"}/> {o.due_on||'не указан'}</p></div><span className="status-chip">{o.status}</span></div><p>{o.description}</p><div className="order-team">{orderAssignees.filter(a=>a.work_order_id===o.id).map(a=><span key={a.user_id} className="worker-pill">{name(a.user_id)} <button aria-label={t("Убрать")} onClick={()=>unassignOrderEmployee(o,a.user_id)}>×</button></span>)}</div><label><T text={"Добавить электрика"}/></label><select defaultValue="" onChange={e=>{const v=e.target.value;if(v)void assignOrderEmployee(o,v);e.target.value=''}}><option value=""><T text={"Выберите сотрудника"}/></option>{staff.filter(x=>x.status==='active'&&assignments.some(a=>a.project_id===o.project_id&&a.user_id===x.user_id)&&!orderAssignees.some(a=>a.work_order_id===o.id&&a.user_id===x.user_id)).map(x=><option key={x.user_id} value={x.user_id}>{x.display_name}</option>)}</select><div className="navbuttons">{(o.status==='open'?['in_progress','cancelled']:o.status==='in_progress'?['done','cancelled']:o.status==='done'?['approved','in_progress']:o.status==='approved'?['in_progress']:[]).map(x=><button key={x} className="secondary" onClick={()=>updateOrderStatus(o,x)}>{t(x==='in_progress'?'В работу':x==='done'?'Завершить':x==='approved'?'Принять':'Отменить')}</button>)}</div></div>)}{orders.length===0&&<p className="muted"><T text={"Пока нет заданий"}/></p>}</div></>}
- {tab==='operations'&&<SiteOperations mode="admin" orgId={orgId} userId={adminUserId} sites={sites.filter(p=>!p.archived_at)} orders={orders} initial={operations}/>}
  {tab==='projects'&&<><div className="panel"><h2><T text={"Создать объект"}/></h2><div className="cols"><div><label><T text={"Название"}/></label><input value={newName} onChange={e=>setNewName(e.target.value)}/></div><div><label><T text={"Номер проекта"}/></label><input value={newCode} onChange={e=>setNewCode(e.target.value)}/></div></div><div className="cols"><div><label><T text={"Заказчик"}/></label><input value={newClient} onChange={e=>setNewClient(e.target.value)} placeholder={t("Например, Gullikssons El AB")}/></div><div><label><T text={"Город объекта"}/></label><input value={newCity} onChange={e=>setNewCity(e.target.value)} placeholder={t("Например, Stockholm")}/></div></div><label><T text={"Адрес объекта"}/></label><input value={newAddress} onChange={e=>setNewAddress(e.target.value)} placeholder={t("Улица, дом")}/><label><T text={"Цвет"}/></label><input type="color" value={newColor} onChange={e=>setNewColor(e.target.value)} style={{width:70}}/><p><button disabled={!newName.trim()} onClick={addProject}><T text={"Добавить объект"}/></button></p></div><div className="panel"><h2><T text={"Объекты"}/></h2><p className="muted"><T text={"Администратор может добавлять и убирать работников на каждом объекте. Ранее зарегистрированные часы сохраняются. Сотрудники также могут самостоятельно выбрать действующий объект. Нажмите «Обновить список», чтобы увидеть изменения."}/></p><button type="button" className="secondary" onClick={()=>void refreshProjectSelections()}><T text={"Обновить список сотрудников"}/></button>
  <div className="navbuttons" role="group" aria-label={t("Выбор списка объектов")}>
   <button type="button" className={projectView==='active'?'':'secondary'} onClick={()=>setProjectView('active')}><T text={"Действующие ("}/>{sites.filter(p=>!p.archived_at).length})</button>
