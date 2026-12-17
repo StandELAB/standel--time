@@ -15,7 +15,8 @@ function rate(record:ProjectMonth|WorkerMonth|undefined,category:Category,suffix
  const value=record?(record as unknown as Record<string,unknown>)[field]:null;
  return valid(value)?Number(value):null;
 }
-export function calculateFinance(projects:FinanceProject[],time:FinanceTime[],plans:ProjectMonth[],workers:WorkerMonth[],expenses:Expense[],payroll:PayrollMonth[]):Result[]{
+export type CostResolver=(entry:FinanceTime,legacy:WorkerMonth|undefined)=>number|null;
+export function calculateFinance(projects:FinanceProject[],time:FinanceTime[],plans:ProjectMonth[],workers:WorkerMonth[],expenses:Expense[],payroll:PayrollMonth[],resolveCost?:CostResolver):Result[]{
  const planMap=new Map(plans.map(x=>[x.project_id,x]));
  const workerMap=new Map(workers.map(x=>[x.user_id,x]));
  const approved=new Set(payroll.filter(x=>x.status==='approved').map(x=>x.user_id));
@@ -30,7 +31,7 @@ export function calculateFinance(projects:FinanceProject[],time:FinanceTime[],pl
    missingRevenue=rows.some(x=>rate(plan,x.category,'rate')===null);
    revenue=missingRevenue?null:round(rows.reduce((s,x)=>s+Number(x.hours)*Number(rate(plan,x.category,'rate')),0));
   }
-  for(const x of rows){const cost=rate(workerMap.get(x.user_id),x.category,'cost');if(cost===null)missingWorkerIds.add(x.user_id);else labor=Number(labor)+Number(x.hours)*cost}
+  for(const x of rows){const legacy=workerMap.get(x.user_id);const cost=resolveCost?resolveCost(x,legacy):rate(legacy,x.category,'cost');if(cost===null)missingWorkerIds.add(x.user_id);else labor=Number(labor)+Number(x.hours)*cost}
   labor=missingWorkerIds.size?null:round(Number(labor));
   const direct=round(expenses.filter(x=>x.project_id===project.id).reduce((s,x)=>s+Number(x.amount_sek),0));
   const result=revenue===null||labor===null?null:round(revenue-labor-direct);
@@ -76,13 +77,13 @@ function prorate(value:number|null,slice:{start:string;end:string;days:number}):
  const n=Number(value);
  return round(round(n*Number(slice.end.slice(8,10))/slice.days)-round(n*(Number(slice.start.slice(8,10))-1)/slice.days));
 }
-export function calculateFinancePeriod(projects:FinanceProject[],time:FinanceTime[],plans:DatedProjectMonth[],workers:DatedWorkerMonth[],expenses:Expense[],payroll:DatedPayrollMonth[],period:FinancePeriod):Result[]{
+export function calculateFinancePeriod(projects:FinanceProject[],time:FinanceTime[],plans:DatedProjectMonth[],workers:DatedWorkerMonth[],expenses:Expense[],payroll:DatedPayrollMonth[],period:FinancePeriod,resolveCost?:CostResolver):Result[]{
  const slices=monthSlices(period);
  const chunks=slices.map(s=>{
   const rows=time.filter(x=>x.work_date>=s.start&&x.work_date<=s.end);
   const costs=expenses.filter(x=>x.expense_date>=s.start&&x.expense_date<=s.end);
   const monthPlans=plans.filter(x=>x.month_start===s.month).map(p=>period.weekly?{...p,fixed_revenue:prorate(p.fixed_revenue,s),planned_hours:prorate(p.planned_hours,s),planned_revenue:prorate(p.planned_revenue,s)}:p);
-  const result=calculateFinance(projects,rows,monthPlans,workers.filter(x=>x.month_start===s.month),costs,payroll.filter(x=>x.month_start===s.month));
+  const result=calculateFinance(projects,rows,monthPlans,workers.filter(x=>x.month_start===s.month),costs,payroll.filter(x=>x.month_start===s.month),resolveCost);
   return result
  });
  return projects.map(project=>{
